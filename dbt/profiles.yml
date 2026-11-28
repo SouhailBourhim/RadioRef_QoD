@@ -1,0 +1,13 @@
+# Same libpq variables as psql and the Python package (.env / .env.example).
+radioref_qod:
+  target: dev
+  outputs:
+    dev:
+      type: postgres
+      host: "{{ env_var('PGHOST', 'localhost') }}"
+      port: "{{ env_var('PGPORT', '5433') | int }}"
+      user: "{{ env_var('PGUSER', 'radioref') }}"
+      password: "{{ env_var('PGPASSWORD', 'radioref') }}"
+      dbname: "{{ env_var('PGDATABASE', 'radioref') }}"
+      schema: dbt_dev
+      threads: 4

@@ -1,0 +1,34 @@
+name: radioref-qod
+
+services:
+  db:
+    image: postgis/postgis:16-3.5
+    environment:
+      POSTGRES_DB: ${PGDATABASE:-radioref}
+      POSTGRES_USER: ${PGUSER:-radioref}
+      POSTGRES_PASSWORD: ${PGPASSWORD:-radioref}
+    # Bound to localhost only: this is a local development database.
+    ports:
+      - "127.0.0.1:${PGPORT:-5433}:5432"
+    # Sized for bulk monthly loads (~5 M rows per release) on a dev machine.
+    command:
+      - postgres
+      - -c
+      - shared_buffers=1GB
+      - -c
+      - work_mem=64MB
+      - -c
+      - maintenance_work_mem=1GB
+      - -c
+      - max_wal_size=4GB
+    shm_size: 1g
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+volumes:
+  pgdata:

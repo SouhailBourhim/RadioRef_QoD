@@ -1,0 +1,25 @@
+# Local configuration
+.env
+
+# Downloaded ANFR releases, unzipped work files, generated outputs
+data/
+output/
+
+# Python
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+*.egg-info/
+
+# dbt
+dbt/target/
+dbt/logs/
+dbt/dbt_packages/
+dbt/.user.yml
+logs/
+
+# Editors / OS
+.vscode/
+.idea/
+.DS_Store

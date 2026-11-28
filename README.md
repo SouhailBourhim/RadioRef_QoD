@@ -1,0 +1,50 @@
+# RadioRef QoD
+
+Radio-aware data quality checks on a public radio-network reference database: the
+ANFR register of radio installations above 5 W. The toolkit rebuilds the mobile
+network view (site → sector → cell), detects what is wrong **from a radio
+engineering point of view**, and proposes explainable corrections that a human
+validates.
+
+See [PROJECT_BRIEF.md](PROJECT_BRIEF.md) for the goals and plan, and
+[docs/brief_review.md](docs/brief_review.md) for the data-grounded review behind it.
+
+## Status
+
+M0 (discovery + raw layer) is in place: releases are fetched from data.gouv.fr,
+checksum-verified, archived and loaded as-is into PostgreSQL/PostGIS, one partition
+per release. See [docs/data_dictionary.md](docs/data_dictionary.md).
+
+## Quick start
+
+Requirements: Docker, [uv](https://docs.astral.sh/uv/), `psql`, `curl`, `unzip`.
+
+```bash
+make env install up schema    # .env, venv (package + dbt), PostGIS, schemas
+make releases                 # releases available on data.gouv.fr
+make fetch load               # latest release -> data/archive -> raw.*
+make fetch load RELEASE=2026-09-30
+make dbt-build                # source tests on the raw layer
+make status test test-db
+```
+
+Releases are identified by their **extract date** (`2026-10-31` is the file that
+data.gouv.fr publishes as "novembre 2026").
+
+## Layout
+
+| Path | Content |
+|---|---|
+| `scripts/` | `fetch_release.sh`, `load_release.sh` (bash + curl + unzip + psql) |
+| `sql/schema/` | Schemas, `meta.release`, raw tables (single source of truth for the file layout) |
+| `dbt/` | Radio model (from M1); for now the raw sources and their integrity tests |
+| `src/radioref_qod/` | Python package and `radioref-qod` CLI |
+| `tests/` | Unit tests and database integration tests |
+| `docs/` | Data dictionary, brief review, decisions |
+
+## Data and licence
+
+Data: ANFR, *Données sur les installations radioélectriques de plus de 5 watts*,
+published on [data.gouv.fr](https://www.data.gouv.fr/datasets/551d4ff3c751df55da0cd89f)
+under the [Licence Ouverte / Open Licence 2.0](https://www.etalab.gouv.fr/licence-ouverte-open-licence/)
+(Etalab). Only public data is used. No operator-internal data, names or tools.

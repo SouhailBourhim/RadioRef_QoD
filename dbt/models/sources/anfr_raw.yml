@@ -1,0 +1,93 @@
+version: 2
+
+# ANFR "Données sur les installations radioélectriques de plus de 5 watts", loaded as
+# delivered by scripts/load_release.sh. Every column is TEXT; one partition per release.
+# Column meanings: ANFR "Description des tables" (2019-08) and docs/data_dictionary.md.
+#
+# Tests here guard the invariants the radio model relies on (keys, non-null ids).
+# Data problems that the QoD layer is meant to report (orphans, bad values...) are NOT
+# tested here: they are DAT_* checks.
+
+sources:
+  - name: anfr_raw
+    schema: raw
+    description: ANFR radio installations > 5 W, as delivered, partitioned by release_id (extract date).
+    tables:
+      - name: sup_support
+        description: One row per support x station. Coordinates in WGS84 DMS with integer seconds.
+        columns:
+          - name: release_id
+            data_tests: [not_null]
+          - name: sup_id
+            description: Support id.
+            data_tests: [not_null]
+          - name: sta_nm_anfr
+            description: Station id.
+            data_tests: [not_null]
+          - name: com_cd_insee
+            description: INSEE code of the commune where the support stands.
+
+      - name: sup_station
+        description: One station per operator per support (administrative parameters).
+        columns:
+          - name: release_id
+            data_tests: [not_null]
+          - name: sta_nm_anfr
+            description: Station id, unique within a release.
+            data_tests: [not_null]
+          - name: adm_id
+            description: Operator id (sup_exploitant).
+            data_tests: [not_null]
+
+      - name: sup_antenne
+        description: >
+          Antennas per station. Key is (sta_nm_anfr, aer_id): aer_id alone repeats across
+          stations when operators share a physical antenna (RAN sharing).
+        columns:
+          - name: release_id
+            data_tests: [not_null]
+          - name: sta_nm_anfr
+            data_tests: [not_null]
+          - name: aer_id
+            data_tests: [not_null]
+
+      - name: sup_emetteur
+        description: Emitters (one system on one antenna). emr_dt_service empty = authorised, not on air.
+        columns:
+          - name: release_id
+            data_tests: [not_null]
+          - name: emr_id
+            data_tests: [not_null]
+          - name: emr_lb_systeme
+            description: System label, free text (e.g. "LTE 800", "5G NR 3500", "FH").
+            data_tests:
+              # Warn only: a missing label is a data finding (DAT_001), not a broken key.
+              # 2026-10-31: 16 emitters, all "Direction Des Routes" (35-40 MHz), never in service.
+              - not_null:
+                  config:
+                    severity: warn
+
+      - name: sup_bande
+        description: Frequency blocks per emitter. No UL/DL flag; an FDD carrier is two rows.
+        columns:
+          - name: release_id
+            data_tests: [not_null]
+          - name: ban_id
+            data_tests: [not_null]
+          - name: emr_id
+            data_tests: [not_null]
+
+      - name: sup_nature
+        description: Lookup of support natures.
+      - name: sup_exploitant
+        description: Lookup of operators.
+      - name: sup_proprietaire
+        description: Lookup of support owners.
+      - name: sup_type_antenne
+        description: Lookup of antenna types.
+
+  - name: meta
+    schema: meta
+    tables:
+      - name: release
+        description: One row per loaded release, with checksums and row counts.
