@@ -10,8 +10,76 @@ macro-paths: ["macros"]
 target-path: "target"
 clean-targets: ["target", "dbt_packages"]
 
-# Models land in the schema named by their +schema config (see macros/generate_schema_name.sql):
-# staging models in "staging", the radio model in "ref" (from M1).
+vars:
+  # ADM_ID of the four mobile network operators (SUP_EXPLOITANT): Bouygues Telecom,
+  # Orange, SFR, Free Mobile. The ref model covers these, in metropolitan France.
+  mobile_operators: [6, 23, 137, 240]
+  # Directional antennas of one station whose azimuths are within this many degrees of
+  # their neighbour form one sector (docs/decisions.md D009).
+  sector_azimuth_tolerance_deg: 15
+
+# Models land in the schema named by their +schema config (see macros/generate_schema_name.sql).
 models:
   radioref_qod:
     +materialized: view
+    # Planner statistics right after each table is built: the next model in the run
+    # joins it before autovacuum would analyze it (docs/decisions.md D008).
+    +post-hook: "{% if config.get('materialized') == 'table' %}analyze {{ this }}{% endif %}"
+    staging:        # typed, deduplicated copies of raw.* (all operators, all releases)
+      +schema: staging
+      +materialized: table
+    intermediate:   # building blocks of the radio model
+      +schema: staging
+      +materialized: table
+    marts:          # the radio model read by checks, reports and the agent
+      +schema: ref
+      +materialized: table
+
+seeds:
+  radioref_qod:
+    +schema: seeds
+    system_map:
+      +column_types:
+        system_label: text
+        technology: text
+        band_label: text
+        band_3gpp: text
+    band_3gpp:
+      +column_types:
+        band_3gpp: text
+        ul_low_mhz: numeric
+        ul_high_mhz: numeric
+        dl_low_mhz: numeric
+        dl_high_mhz: numeric
+        duplex_spacing_mhz: numeric
+    insee_density_grid:
+      +column_types:
+        com_code: text
+        com_name: text
+        density_level: integer
+        density_label: text
+    commune_passage:
+      +column_types:
+        old_code: text
+        com_code: text
+        kind: text
+    island_communes:
+      +column_types:
+        com_code: text
+    licensed_bands:
+      +column_types:
+        adm_id: integer
+        operator: text
+        technology: text
+        band_3gpp: text
+        duplex: text
+        ul_start_mhz: numeric
+        ul_end_mhz: numeric
+        dl_start_mhz: numeric
+        dl_end_mhz: numeric
+        sharing: text
+        valid_from: date
+        valid_to: date
+        source_url: text
+        source_date: date
+        note: text

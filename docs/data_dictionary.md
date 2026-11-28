@@ -268,3 +268,38 @@ These are reported by the dbt source tests (`make dbt-build`) or found during pr
 | DMS seconds = 60 | 1 | DAT_004 |
 | Negative antenna heights (underground supports, not errors) | 10,721 | DAT_004 must exclude `NAT_ID` 8/9/10 |
 | Antenna type label not unique (*Cierge/Perche* = 18 and 34) | 1 | Model note (map by id, not label) |
+
+## 7. The radio model (`ref.*`, M1)
+
+Built by dbt from `raw` in two layers:
+
+- **`staging`:** typed and deduplicated, all operators.
+- **`ref`:** the four mobile operators, metropolitan France.
+
+Every table has `release_id` (D007). The assumptions behind each rule are in [radio_assumptions.md](radio_assumptions.md).
+
+| Table | One row per | Key | Main columns | Rows on 2026-10-31 |
+|---|---|---|---|---|
+| `ref.site` | operator site = station | `(release_id, sta_nm_anfr)` | operator, main `sup_id`, `site_role`, `environment`, sector / cell counts, `geom_2154` | 136,132 |
+| `ref.physical_site` | support carrying mobile antennas | `(release_id, sup_id)` | operators present, `location_id` (supports < 50 m apart) | 70,483 |
+| `ref.antenna` | antenna record of a station | `(release_id, sta_nm_anfr, aer_id)` | `antenna_role`, azimuth, height, type, systems carried | 581,781 |
+| `ref.physical_antenna` | `AER_ID` | `(release_id, aer_id)` | operators sharing it, `is_shared` | 462,977 |
+| `ref.sector` | azimuth cluster of a station | `(release_id, sector_id)` | `sector_no`, azimuth, spread, `has_aas`, `aas_offset_deg` | 372,222 |
+| `ref.cell` | mobile emitter | `(release_id, cell_id = emr_id)` | layer, status, `sector_id`, `sharing_type`, DL MHz | 2,234,604 |
+| `ref.carrier_block` | frequency block of a cell | `(release_id, ban_id)` | MHz, 3GPP band, UL / DL / TDD, FDD pair, `match_status` | 4,374,578 |
+| `ref.site_environment` | site | `(release_id, sta_nm_anfr)` | INSEE density level (1–7), environment | 136,132 |
+| `ref.site_config` | site with radiating sectorised cells | `(release_id, sta_nm_anfr)` | `config` (`LTE800:3 \| NR3500:3`), min / max sectors per layer | 127,721 |
+| `ref.inter_site_distance` | macro site × radiating layer | `(release_id, sta_nm_anfr, layer)` | distance to the 3 nearest same-operator sites on that layer | 706,957 |
+| `ref.inter_site_distance_summary` | operator × layer × environment | | p10 / p50 / p90 / p99 of the nearest distance | |
+| `ref.licensed_band` | licensed block (ARCEP, compiled by hand) | | see [specs/licensed_bands.md](specs/licensed_bands.md) | 104 |
+
+Seeds (schema `seeds`):
+
+| Seed | Content |
+|---|---|
+| `system_map` | system label → technology, band, family |
+| `band_3gpp` | 3GPP band edges and duplex |
+| `insee_density_grid` | INSEE density grid |
+| `commune_passage` | old commune codes → current commune |
+| `island_communes` | small islands without a fixed link |
+| `licensed_bands` | licensed blocks from ARCEP (`scripts/build_licensed_bands.py`) |

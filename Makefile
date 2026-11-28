@@ -15,7 +15,7 @@ DBT_ARGS := --project-dir dbt --profiles-dir dbt
 RELEASE ?= latest
 release_args = $(if $(filter latest,$(RELEASE)),--latest,--release $(RELEASE))
 
-.PHONY: help env install up down schema fetch load releases status dbt-build dbt-docs test test-db psql pipeline clean-work
+.PHONY: help env install up down schema fetch load releases status dbt-deps dbt-seed dbt-build dbt-docs seeds-insee map test test-db psql pipeline clean-work
 # Targets such as `pipeline` list steps that must run in order: never run them in parallel.
 .NOTPARALLEL:
 
@@ -51,8 +51,21 @@ load: ## Load an archived release into raw.* (RELEASE=latest|YYYY-MM-DD)
 status: ## Show loaded releases and row counts
 	$(PY) -m radioref_qod.cli status
 
-dbt-build: ## dbt build (models + tests)
+dbt-deps: ## Install dbt packages (dbt_utils)
+	$(RUN) $(DBT) deps $(DBT_ARGS)
+
+dbt-seed: ## Load dbt/seeds/*.csv into schema seeds
+	$(RUN) $(DBT) seed $(DBT_ARGS)
+
+dbt-build: dbt-deps ## Seeds, models and tests: raw -> staging -> ref (about 8 min nationally for 2 releases)
 	$(RUN) $(DBT) build $(DBT_ARGS)
+
+seeds-insee: ## Rebuild the INSEE seeds (density grid, commune passage) from insee.fr
+	$(PY) -m radioref_qod.cli seeds insee
+
+map: ## Map of one site to check its sectors (STA=0292750008 [RELEASE=YYYY-MM-DD])
+	@test -n "$(STA)" || { echo "usage: make map STA=<station id>"; exit 1; }
+	$(PY) -m radioref_qod.cli map site $(STA) $(if $(filter latest,$(RELEASE)),,--release $(RELEASE))
 
 dbt-docs: ## Generate dbt docs (dbt/target/index.html)
 	$(RUN) $(DBT) docs generate $(DBT_ARGS)
@@ -66,7 +79,7 @@ test-db: ## Integration tests against the local database
 psql: ## Open psql on the project database
 	$(RUN) psql -X
 
-pipeline: up schema fetch load dbt-build ## End to end from an empty database (so far: fetch -> load -> dbt build)
+pipeline: up schema fetch load dbt-build ## End to end from an empty database: fetch -> load -> radio model + tests
 
 clean-work: ## Remove unzipped work files (waits for no fetch or load to be running)
 	scripts/clean_work.sh

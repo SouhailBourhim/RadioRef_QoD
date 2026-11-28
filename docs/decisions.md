@@ -64,3 +64,52 @@ Short records of design decisions: context, decision, consequence. Newest last.
 - `make env` creates `.env` with a random `PGPASSWORD`.
 
 **Consequence:** no duplicated connection settings, and any run can be pointed elsewhere by exporting variables (e.g. `RADIOREF_DATA_DIR` for tests, `PGSSLMODE=verify-full` for a remote database).
+
+## D007: the radio model is built for every loaded release (M1)
+**Context:**
+- M2 stability checks compare consecutive releases.
+- The SCD2 history (`valid_from_release` / `valid_to_release`) is planned for M5.
+
+**Decision:**
+- Every staging and ref model keeps `release_id` and is rebuilt in full for all releases present in `raw` (2–3 by design).
+- The scope of `ref.*` is the four mobile operators (`ADM_ID` 6, 23, 137, 240) in metropolitan France. Staging keeps every operator.
+
+**Consequence:**
+- Comparing releases is a join on `release_id`.
+- Build time grows linearly with the number of loaded releases: about 8 minutes for two releases nationally, tests included. M5 replaces this with an incremental history.
+
+## D008: dbt layering, schemas and statistics (M1)
+**Decision:**
+
+| Layer | Schema | Materialisation | Role |
+|---|---|---|---|
+| `staging` | `staging` | tables | typed, deduplicated copies of `raw` |
+| `intermediate` | `staging` | tables | building blocks of the model |
+| `marts` | `ref` | tables | the radio model |
+| seeds | `seeds` | tables | lookups |
+
+- Every table gets `ANALYZE` in a post-hook.
+- Every table gets indexes on its keys, and a GiST index on its geometry.
+- `dbt_utils` provides the generic tests.
+
+**Context:**
+- Without fresh statistics, PostgreSQL estimated 65 rows for a join returning 4.6 M rows, and `ref.cell` ran for more than 10 minutes. With `ANALYZE`, and the pooled-carrier detection moved to `int_cell_blocks`, it takes seconds.
+
+**Consequence:** a full build for two releases takes about 8 minutes, half of it in the nearest-neighbour search (`ref.inter_site_distance`, 1.4 M lookups) and the band matching (`int_carrier_blocks`). Every model can be queried directly in DBeaver.
+
+## D009: sector clustering by azimuth gap, tolerance 15° (M1)
+**Context:**
+- ANFR has no sector entity.
+- One antenna record is usually a multiband panel, and NR 3500 adds a steerable-beam antenna (AAS) next to it.
+
+**Decision:**
+- **Which antennas:** the directional mobile antennas of one station.
+- **Clustering:** by azimuth with single linkage. A new sector starts where the gap to the previous azimuth exceeds `sector_azimuth_tolerance_deg` (15°), and the last cluster joins the first across north.
+- **Sector ID:** `sector_id` = station + smallest `AER_ID` of the sector.
+
+**Sensitivity (2026-10-31, four operators, share of sectorised stations):** see the M1 walkthrough. The tolerance changes the result for very few stations, because the antennas of one sector almost always declare the same azimuth (median spread 0°).
+
+**Consequence:**
+- RAD_003 and RAD_004 work on these sectors.
+- RAD_009 reads `aas_offset_deg`.
+- A mistyped azimuth creates an extra one-antenna sector. That is exactly what those checks look for.

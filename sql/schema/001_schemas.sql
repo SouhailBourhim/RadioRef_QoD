@@ -1,6 +1,9 @@
 -- Schemas and extensions. Idempotent: safe to re-run (make schema).
 
 create extension if not exists postgis;
+-- GiST indexes mixing equality columns and geometry, for nearest-neighbour searches
+-- restricted to one operator and layer (ref.inter_site_distance).
+create extension if not exists btree_gist;
 
 create schema if not exists meta;  -- release bookkeeping, pipeline helpers
 create schema if not exists raw;   -- ANFR files as delivered (TEXT), one partition per release

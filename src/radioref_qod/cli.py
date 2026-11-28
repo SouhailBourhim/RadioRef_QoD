@@ -100,6 +100,46 @@ def load(
     _run_script("load_release.sh", *_release_args(release, latest), *(["--force"] if force else []))
 
 
+map_app = typer.Typer(no_args_is_help=True, help="Maps of the radio model for visual checks.")
+app.add_typer(map_app, name="map")
+
+
+@map_app.command("site")
+def map_site(
+    sta_nm_anfr: str = typer.Argument(..., help="station id, e.g. 0292750005"),
+    release: Optional[str] = typer.Option(None, help="extract date YYYY-MM-DD (default: latest in ref)"),
+    radius: int = typer.Option(5000, help="show the operator's other sites within this many metres"),
+) -> None:
+    """Write output/maps/<station>_<release>.html: sectors, antennas and nearby sites."""
+    from radioref_qod.report import site_map
+
+    release_id = date.fromisoformat(release) if release else None
+    try:
+        site = site_map.load_site(sta_nm_anfr, release_id, radius)
+    except LookupError as exc:
+        raise typer.BadParameter(str(exc)) from None
+    out = PROJECT_ROOT / "output" / "maps" / f"{sta_nm_anfr}_{site['release_id']}.html"
+    site_map.render(site, out)
+    typer.echo(f"{out} ({len(site['sectors'])} sectors, {len(site['antennas'])} antennas, "
+               f"{len(site['neighbours'])} sites within {radius} m)")
+
+
+seeds_app = typer.Typer(no_args_is_help=True, help="Build dbt seeds from external public files.")
+app.add_typer(seeds_app, name="seeds")
+
+
+@seeds_app.command("insee")
+def seeds_insee(
+    update: bool = typer.Option(False, help="accept INSEE files whose SHA-256 changed (review the diff)"),
+) -> None:
+    """Build dbt/seeds/insee_density_grid.csv and commune_passage.csv from INSEE files."""
+    from radioref_qod.seeds import insee
+
+    counts = insee.build(PROJECT_ROOT / "dbt" / "seeds", update=update)
+    for name, n in counts.items():
+        typer.echo(f"{name}.csv: {n:,} rows")
+
+
 @app.command()
 def status() -> None:
     """Show loaded releases and their row counts."""
