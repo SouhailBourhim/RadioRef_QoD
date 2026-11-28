@@ -464,7 +464,7 @@ Most other layers grew by 0.5–2%.
 - `COM_CD_INSEE` is never null.
 - Hemispheres nationally: N/E 159,942 · N/W 34,661 · S/E 3,465 · S/W 1,222.
 - Station dates: `DTE_EN_SERVICE` < `DTE_IMPLANTATION` for 2,671 Bouygues stations nationally. This is probably re-authorisation, not an error, so it is not proposed as a check.
-- `STA_NM_USER` is constant (`275`) for Bouygues in Bretagne and is useless for QoD.
+- `STA_NM_USER` is the declarant code (Bouygues 275, SFR 270, Orange 229, Free 099). It is also embedded in `STA_NM_ANFR` (département + declarant + sequence); see `docs/data_dictionary.md` §3. *(Corrected in M0: an earlier version called it useless.)*
 
 ---
 
