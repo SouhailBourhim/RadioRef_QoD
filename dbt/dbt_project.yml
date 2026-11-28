@@ -17,6 +17,13 @@ vars:
   # Directional antennas of one station whose azimuths are within this many degrees of
   # their neighbour form one sector (docs/decisions.md D009).
   sector_azimuth_tolerance_deg: 15
+  # Two FH dishes form a link when each one's azimuth is within this many degrees of the
+  # bearing to the other, plus the angle the coordinate error can explain
+  # (docs/radio_assumptions.md B2).
+  fh_bearing_tolerance_deg: 3
+  fh_position_error_m: 40
+  # Search radius for the far end of a FH link (longer hops are not looked for).
+  fh_max_hop_m: 100000
 
 # Models land in the schema named by their +schema config (see macros/generate_schema_name.sql).
 models:
@@ -66,6 +73,12 @@ seeds:
     island_communes:
       +column_types:
         com_code: text
+    fh_band_family:
+      +column_types:
+        band_family: text
+        f_low_mhz: numeric
+        f_high_mhz: numeric
+        source: text
     licensed_bands:
       +column_types:
         adm_id: integer

@@ -141,6 +141,25 @@ def seeds_insee(
         typer.echo(f"{name}.csv: {n:,} rows")
 
 
+geo_app = typer.Typer(no_args_is_help=True, help="Reference geography in geo.* (commune contours).")
+app.add_typer(geo_app, name="geo")
+
+
+@geo_app.command("communes")
+def geo_communes(
+    update: bool = typer.Option(False, help="accept a source file whose SHA-256 changed (review it)"),
+) -> None:
+    """Load geo.commune: commune contours COG 2026 (Etalab, from IGN ADMIN EXPRESS COG)."""
+    from radioref_qod import geo
+    from radioref_qod.db import connect
+
+    path = geo.fetch(get_settings().data_dir / "geo", update=update)
+    rows = geo.read_communes(path)
+    with connect() as conn:
+        n = geo.load_communes(conn, rows)
+    typer.echo(f"geo.commune: {n:,} contours from {path.name}")
+
+
 checks_app = typer.Typer(no_args_is_help=True, help="QoD checks: sql/checks/*.sql, results in qod.*.")
 app.add_typer(checks_app, name="checks")
 

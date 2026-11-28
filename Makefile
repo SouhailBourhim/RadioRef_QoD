@@ -15,7 +15,7 @@ DBT_ARGS := --project-dir dbt --profiles-dir dbt
 RELEASE ?= latest
 release_args = $(if $(filter latest,$(RELEASE)),--latest,--release $(RELEASE))
 
-.PHONY: help env install up down schema fetch load releases status dbt-deps dbt-seed dbt-build dbt-docs seeds-insee map checks checks-list checks-validate checks-catalog test test-db psql pipeline clean-work
+.PHONY: help env install up down schema fetch load releases status dbt-deps dbt-seed dbt-build dbt-docs seeds-insee geo-communes map checks checks-list checks-validate checks-catalog test test-db psql pipeline clean-work
 # Targets such as `pipeline` list steps that must run in order: never run them in parallel.
 .NOTPARALLEL:
 
@@ -63,6 +63,9 @@ dbt-build: dbt-deps ## Seeds, models and tests: raw -> staging -> ref (about 8 m
 seeds-insee: ## Rebuild the INSEE seeds (density grid, commune passage) from insee.fr
 	$(PY) -m radioref_qod.cli seeds insee
 
+geo-communes: ## Load geo.commune (commune contours COG 2026, for DAT_005)
+	$(PY) -m radioref_qod.cli geo communes
+
 map: ## Map of one site to check its sectors (STA=0292750008 [RELEASE=YYYY-MM-DD])
 	@test -n "$(STA)" || { echo "usage: make map STA=<station id>"; exit 1; }
 	$(PY) -m radioref_qod.cli map site $(STA) $(if $(filter latest,$(RELEASE)),,--release $(RELEASE))
@@ -92,7 +95,7 @@ test-db: ## Integration tests against the local database
 psql: ## Open psql on the project database
 	$(RUN) psql -X
 
-pipeline: up schema fetch load dbt-build checks ## End to end from an empty database: fetch -> load -> radio model -> checks
+pipeline: up schema fetch load dbt-build geo-communes checks ## End to end from an empty database: fetch -> load -> radio model -> checks
 
 clean-work: ## Remove unzipped work files (waits for no fetch or load to be running)
 	scripts/clean_work.sh

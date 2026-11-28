@@ -118,3 +118,25 @@ models:
 
   - name: licensed_band
     description: Licensed blocks per operator from ARCEP decisions (seed licensed_bands, compiled by hand).
+
+  - name: fh_link
+    description: >
+      One row per FH dish of the four operators, with the far-end dish it points at when
+      one is found (same operator, both ends within the bearing tolerance). band_match is
+      false when the only geometric far end declares another FH band family.
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments: {combination_of_columns: [release_id, sta_nm_anfr, aer_id]}
+      # Paired ends within the bearing tolerance, and within the search radius (planar in
+      # Lambert-93 while length_m is geodesic, hence the 0.1 % margin).
+      - dbt_utils.expression_is_true:
+          name: fh_link_paired_within_tolerance
+          arguments:
+            expression: >
+              not is_paired or (
+                bearing_error_deg <= {{ var('fh_bearing_tolerance_deg') }} + degrees(atan({{ var('fh_position_error_m') }} / greatest(length_m, 1))) + 0.1
+                and far_bearing_error_deg <= {{ var('fh_bearing_tolerance_deg') }} + degrees(atan({{ var('fh_position_error_m') }} / greatest(length_m, 1))) + 0.1
+                and length_m <= 1.001 * {{ var('fh_max_hop_m') }})
+    columns:
+      - name: band_match
+        description: true = far end shares a band family; false = geometric match in another band; null = unpaired.
