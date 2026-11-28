@@ -46,6 +46,7 @@ data.gouv.fr publishes as "novembre 2026").
 | `src/radioref_qod/` | Python package and `radioref-qod` CLI |
 | `tests/` | Unit tests and database integration tests |
 | `docs/` | Data dictionary, brief review, decisions |
+| `docs/milestones/` | One walkthrough per milestone: what was built, file by file ([M0](docs/milestones/m0.md)) |
 
 ## Data and licence
 
