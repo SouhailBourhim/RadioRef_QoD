@@ -1,0 +1,81 @@
+version: 2
+
+# Staging: typed, deduplicated copies of raw.* for all operators and all loaded releases.
+# Keys are errors (the model relies on them). Relationships between tables are warnings:
+# orphans are real ANFR defects, reported by the DAT_003 check (M2), not pipeline bugs.
+
+models:
+  - name: stg_anfr__supports
+    description: One row per support x station, with coordinates in WGS84 and Lambert-93 (metropole only).
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments: {combination_of_columns: [release_id, sup_id, sta_nm_anfr]}
+    columns:
+      - name: lat
+        data_tests:
+          - dbt_utils.accepted_range:
+              arguments: {min_value: -90, max_value: 90}
+      - name: lon
+        data_tests:
+          - dbt_utils.accepted_range:
+              arguments: {min_value: -180, max_value: 180}
+      - name: geom_2154
+        description: Lambert-93 point; null outside metropolitan France.
+
+  - name: stg_anfr__stations
+    description: One row per station; adm_id is the operator.
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments: {combination_of_columns: [release_id, sta_nm_anfr]}
+    columns:
+      - name: adm_id
+        data_tests: [not_null]
+
+  - name: stg_anfr__antennas
+    description: One row per antenna record of a station. Key (release_id, sta_nm_anfr, aer_id).
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments: {combination_of_columns: [release_id, sta_nm_anfr, aer_id]}
+    columns:
+      - name: azimuth_deg
+        data_tests:
+          - dbt_utils.accepted_range:
+              # mod(azimuth, 360) in staging: a value outside [0, 360) means a negative azimuth.
+              arguments: {min_value: 0, max_value: 360}
+              config: {severity: warn}
+      - name: sta_nm_anfr
+        data_tests:
+          - relationships:
+              arguments: {to: ref('stg_anfr__stations'), field: sta_nm_anfr}
+              config: {severity: warn}
+
+  - name: stg_anfr__emitters
+    description: One row per emitter; status radiating / authorised.
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments: {combination_of_columns: [release_id, emr_id]}
+    columns:
+      - name: status
+        data_tests:
+          - accepted_values:
+              arguments: {values: [radiating, authorised]}
+
+  - name: stg_anfr__bands
+    description: One row per frequency block, in MHz.
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments: {combination_of_columns: [release_id, ban_id]}
+    columns:
+      - name: unit
+        data_tests:
+          - accepted_values:
+              arguments: {values: [K, M, G]}
+      - name: f_start_mhz
+        data_tests:
+          - not_null:
+              config: {severity: warn}   # 4,702 blocks without frequency (DAT_001)
+
+  - name: stg_anfr__natures
+  - name: stg_anfr__operators
+  - name: stg_anfr__owners
+  - name: stg_anfr__antenna_types
