@@ -1,0 +1,17 @@
+name: radioref_qod
+version: "0.1.0"
+config-version: 2
+profile: radioref_qod
+
+model-paths: ["models"]
+seed-paths: ["seeds"]
+test-paths: ["tests"]
+macro-paths: ["macros"]
+target-path: "target"
+clean-targets: ["target", "dbt_packages"]
+
+# Models land in the schema named by their +schema config (see macros/generate_schema_name.sql):
+# staging models in "staging", the radio model in "ref" (from M1).
+models:
+  radioref_qod:
+    +materialized: view
