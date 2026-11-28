@@ -20,4 +20,6 @@ jobs:
       - name: Unit tests
         run: uv run pytest -m "not db"
       - name: dbt parse
-        run: uv run dbt parse --project-dir dbt --profiles-dir dbt
+        run: |
+          uv run dbt deps --project-dir dbt --profiles-dir dbt
+          uv run dbt parse --project-dir dbt --profiles-dir dbt

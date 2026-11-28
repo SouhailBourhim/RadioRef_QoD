@@ -11,9 +11,10 @@ See [PROJECT_BRIEF.md](PROJECT_BRIEF.md) for the goals and plan, and
 
 ## Status
 
-M0 (discovery + raw layer) is in place: releases are fetched from data.gouv.fr,
-checksum-verified, archived and loaded as-is into PostgreSQL/PostGIS, one partition
-per release. See [docs/data_dictionary.md](docs/data_dictionary.md).
+- **M0, raw layer:** releases are fetched from data.gouv.fr, checksum-verified, archived and loaded as-is into PostgreSQL/PostGIS, one partition per release.
+- **M1, radio model:** dbt rebuilds the network as sites, sectors and cells in `ref.*`, with antenna roles, status, sharing, environment (INSEE density grid), site configurations and inter-site distances. `make map STA=<station>` draws a site's sectors.
+
+See [docs/data_dictionary.md](docs/data_dictionary.md) and the milestone walkthroughs in [docs/milestones/](docs/milestones/).
 
 ## Quick start
 
@@ -29,7 +30,8 @@ make env install up schema    # .env (random password), venv, PostGIS, schemas
 make releases                 # releases available on data.gouv.fr
 make fetch load               # latest release -> data/archive -> raw.*
 make fetch load RELEASE=2026-09-30
-make dbt-build                # source tests on the raw layer
+make dbt-build                # seeds, radio model (staging -> ref) and tests, ~8 min
+make map STA=0292750008       # Folium map of one site in output/maps/
 make status test test-db
 ```
 
