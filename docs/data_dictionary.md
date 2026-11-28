@@ -291,7 +291,7 @@ Every table has `release_id` (D007). The assumptions behind each rule are in [ra
 | `ref.site_config` | site with radiating sectorised cells | `(release_id, sta_nm_anfr)` | `config` (`LTE800:3 \| NR3500:3`), min / max sectors per layer | 127,721 |
 | `ref.inter_site_distance` | macro site × radiating layer | `(release_id, sta_nm_anfr, layer)` | distance to the 3 nearest same-operator sites on that layer | 706,957 |
 | `ref.inter_site_distance_summary` | operator × layer × environment | | p10 / p50 / p90 / p99 of the nearest distance | |
-| `ref.licensed_band` | licensed block (ARCEP, compiled by hand) | | see [specs/licensed_bands.md](specs/licensed_bands.md) | 0 until compiled |
+| `ref.licensed_band` | licensed block (ARCEP, compiled by hand) | | see [specs/licensed_bands.md](specs/licensed_bands.md) | 104 |
 
 Seeds (schema `seeds`):
 
@@ -302,4 +302,4 @@ Seeds (schema `seeds`):
 | `insee_density_grid` | INSEE density grid |
 | `commune_passage` | old commune codes → current commune |
 | `island_communes` | small islands without a fixed link |
-| `licensed_bands` | licensed blocks, compiled by hand from ARCEP |
+| `licensed_bands` | licensed blocks from ARCEP (`scripts/build_licensed_bands.py`) |

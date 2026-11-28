@@ -48,6 +48,7 @@ The 8,977 antennas reconcile with the M0 prototype count.
 - **`shared_antenna`:** otherwise, if the physical antenna (`AER_ID`) is declared by at least two operators (e.g. the Crozon RAN sharing between Bouygues and SFR).
 - **`own`:** otherwise.
 - **Per Q4:** pooled and shared cells count as each operator's own cells, tagged with the sharing type.
+- **Source:** ARCEP's page on infrastructure sharing confirms the mechanism: more than 3,900 sites are mutualised by the four operators, with frequency pooling (MOCN). ARCEP does not publish the pooled carriers' edges, so `licensed_bands.csv` uses the edges observed in ANFR.
 
 ### A6. Band and direction inference (*verified* against TS 36.101 / 38.101)
 - ANFR has no UL/DL flag, so the direction is inferred from where a block falls in the 3GPP band.
@@ -55,7 +56,7 @@ The 8,977 antennas reconcile with the M0 prototype count.
   - The band implied by the system label is tried first, then the other bands.
   - Edges get 0.2 MHz of slack, because UMTS blocks are declared on a 0.1 MHz offset raster.
 - **FDD pairing:** a UL and a DL block of one emitter, with the same width, whose start frequencies differ by the duplex spacing. That spacing is −41 MHz for B20, where UL is above DL.
-- **To verify:** the 1900–1920 MHz blocks under `UMTS 2100` are read as band B33 (TDD). Bouygues declares 1900.1–1905.1, SFR 1915.1–1920.1, and Orange 1910.1–1915.1. That fits the old 3G TDD licences, but please confirm.
+- **Verified:** the 1900–1920 MHz blocks under `UMTS 2100` are band B33 (TDD), the former UMTS TDD licences. On the ARCEP allocation chart, Orange (1910–1915) and SFR (1915–1920) appear only until 20/08/2021, and Bouygues (1900–1905) until 11/12/2022. The declarations still present in 2026 are stale (see `docs/specs/licensed_bands.md`, Result).
 
 ### A7. Site role (*convention*)
 The first rule that applies wins:

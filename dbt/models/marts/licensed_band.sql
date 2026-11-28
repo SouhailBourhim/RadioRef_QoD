@@ -1,6 +1,7 @@
 -- Licensed frequency blocks per operator, compiled from ARCEP decisions in
 -- dbt/seeds/licensed_bands.csv (spec: docs/specs/licensed_bands.md). Dated: a block is
--- valid from valid_from to valid_to (open-ended when null). sharing = own | pooled_4op.
+-- valid from valid_from to valid_to; an empty bound is open (valid_from empty = in force
+-- before the releases we hold, exact start not established). sharing = own | pooled_4op.
 
 select
     adm_id,
