@@ -1,0 +1,120 @@
+version: 2
+
+# The radio model (schema ref). Keys and reconciliations are errors: the checks, reports
+# and the agent rely on them. Data findings stay warnings (they become QoD checks in M2).
+
+models:
+  - name: site
+    description: An operator's site = one ANFR station (four mobile operators, metropole), with its role and environment.
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments: {combination_of_columns: [release_id, sta_nm_anfr]}
+    columns:
+      - name: site_role
+        data_tests:
+          - accepted_values:
+              arguments: {values: [macro, indoor_underground, island, fh_only, no_mobile]}
+      - name: geom_2154
+        data_tests: [not_null]
+      - name: environment
+        data_tests:
+          - not_null:
+              config: {severity: warn}   # commune missing from the INSEE grid
+
+  - name: physical_site
+    description: One support (SUP_ID) carrying mobile antennas; location_id groups supports closer than 50 m.
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments: {combination_of_columns: [release_id, sup_id]}
+
+  - name: antenna
+    description: Antenna record of a station. Key (release_id, sta_nm_anfr, aer_id).
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments: {combination_of_columns: [release_id, sta_nm_anfr, aer_id]}
+    columns:
+      - name: antenna_role
+        data_tests:
+          - accepted_values:
+              arguments: {values: [panel, aas, panel_aas, fh_dish, omni, indoor, other]}
+
+  - name: physical_antenna
+    description: One AER_ID, with the operators that share it.
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments: {combination_of_columns: [release_id, aer_id]}
+    columns:
+      - name: n_supports
+        description: Supports carrying this AER_ID; 1 expected.
+        data_tests:
+          - accepted_values:
+              arguments: {values: [1], quote: false}
+              config: {severity: warn}
+
+  - name: sector
+    description: Azimuth cluster of a station's directional mobile antennas.
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments: {combination_of_columns: [release_id, sector_id]}
+    columns:
+      - name: azimuth_deg
+        data_tests:
+          - not_null
+          - dbt_utils.accepted_range:
+              arguments: {min_value: 0, max_value: 360}
+
+  - name: cell
+    description: One mobile emitter = one system on one antenna, with status, sector and sharing type.
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments: {combination_of_columns: [release_id, cell_id]}
+    columns:
+      - name: status
+        data_tests:
+          - accepted_values:
+              arguments: {values: [radiating, authorised]}
+      - name: sharing_type
+        data_tests:
+          - accepted_values:
+              arguments: {values: [own, shared_antenna, pooled_carrier]}
+      - name: has_antenna
+        description: False for emitters whose antenna record is missing (orphans, DAT_003).
+
+  - name: carrier_block
+    description: Frequency blocks of the cells, in MHz, with 3GPP band, direction and FDD pairing.
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments: {combination_of_columns: [release_id, ban_id]}
+    columns:
+      - name: match_status
+        data_tests:
+          - accepted_values:
+              arguments: {values: [expected_band, other_band, unmatched, no_frequency]}
+      - name: direction
+        data_tests:
+          - accepted_values:
+              arguments: {values: [UL, DL, TDD]}
+
+  - name: site_environment
+    description: INSEE 7-level density class of each site's commune, and the 4-class environment.
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments: {combination_of_columns: [release_id, sta_nm_anfr]}
+
+  - name: site_config
+    description: Sectors per radiating layer for each site, as a configuration string.
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments: {combination_of_columns: [release_id, sta_nm_anfr]}
+
+  - name: inter_site_distance
+    description: Distances to the 3 nearest same-operator macro sites radiating the same layer.
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments: {combination_of_columns: [release_id, sta_nm_anfr, layer]}
+
+  - name: inter_site_distance_summary
+    description: Inter-site distance percentiles per operator, layer and environment.
+
+  - name: licensed_band
+    description: Licensed blocks per operator from ARCEP decisions (seed licensed_bands, compiled by hand).

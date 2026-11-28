@@ -1,0 +1,66 @@
+system_label,technology,band_label,band_3gpp,service_family,is_mobile,is_fh,is_private,is_experimental,note
+GSM 900,GSM,900,B8,mobile,true,false,false,false,
+GSM 1800,GSM,1800,B3,mobile,true,false,false,false,
+UMTS 900,UMTS,900,B8,mobile,true,false,false,false,
+UMTS 2100,UMTS,2100,B1,mobile,true,false,false,false,some blocks are in the 1900-1920 TDD band (B33)
+LTE 700,LTE,700,B28,mobile,true,false,false,false,
+LTE 800,LTE,800,B20,mobile,true,false,false,false,
+LTE 900,LTE,900,B8,mobile,true,false,false,false,
+LTE 1800,LTE,1800,B3,mobile,true,false,false,false,
+LTE 2100,LTE,2100,B1,mobile,true,false,false,false,
+LTE 2600,LTE,2600,B7,mobile,true,false,false,false,
+5G NR 700,NR,700,n28,mobile,true,false,false,false,
+5G NR 2100,NR,2100,n1,mobile,true,false,false,false,often DSS on the LTE 2100 block
+5G NR 3500,NR,3500,n78,mobile,true,false,false,false,
+5G NR 1400 Expe,NR,1400,n75,mobile,true,false,false,true,experimental supplementary downlink
+5G NR 3800-4200 Expe,NR,3800,n77,mobile,true,false,false,true,experimental
+5G NR 26 GHz Expe,NR,26000,n258,mobile,true,false,false,true,experimental
+FH,FH,,,transmission,false,true,false,false,microwave link (faisceau hertzien)
+FH ABI,FH,,,transmission,false,true,false,false,microwave link
+LTE 700 P,LTE,700,,private_mobile,false,false,true,false,private LTE network
+LTE 2600 P,LTE,2600,B38,private_mobile,false,false,true,false,private LTE network (2.6 GHz TDD)
+BLR LTE 3500,LTE,3500,,fixed_wireless,false,false,true,false,boucle locale radio
+BLR 3 GHZ,BLR,3500,,fixed_wireless,false,false,true,false,boucle locale radio
+BLR 26 GHZ,BLR,26000,,fixed_wireless,false,false,true,false,boucle locale radio
+GSM R,GSM-R,900,,railway,false,false,true,false,railway GSM
+PMR,PMR,,,professional_radio,false,false,true,false,
+TETRA,PMR,,,professional_radio,false,false,true,false,
+TETRAPOL,PMR,,,professional_radio,false,false,true,false,
+FM,BROADCAST,,,broadcast,false,false,false,false,
+RDF DVB-T,BROADCAST,,,broadcast,false,false,false,false,
+RDF T-DAB,BROADCAST,,,broadcast,false,false,false,false,
+RDF AM,BROADCAST,,,broadcast,false,false,false,false,
+RDF TV-AN,BROADCAST,,,broadcast,false,false,false,false,
+5G Broadcast Expe,BROADCAST,,,broadcast,false,false,false,true,
+COM TER,COM,,,communication,false,false,true,false,
+COM MAR,COM,,,communication,false,false,true,false,
+COM AERTER,COM,,,communication,false,false,true,false,
+COM AER,COM,,,communication,false,false,true,false,
+RMU-POCSAG,PAGING,,,paging_telemetry,false,false,true,false,
+TELEM,TELEMETRY,,,paging_telemetry,false,false,true,false,
+TELECD,TELEMETRY,,,paging_telemetry,false,false,true,false,
+TELECD/TELEM,TELEMETRY,,,paging_telemetry,false,false,true,false,
+TELEM/TELECD,TELEMETRY,,,paging_telemetry,false,false,true,false,
+EM/REC,OTHER,,,other,false,false,false,false,
+EM,OTHER,,,other,false,false,false,false,
+REC,OTHER,,,other,false,false,false,false,
+SAT,SATELLITE,,,satellite,false,false,false,false,
+SAT NGEO,SATELLITE,,,satellite,false,false,false,false,
+SAT GEO,SATELLITE,,,satellite,false,false,false,false,
+AIS,NAVIGATION,,,navigation,false,false,false,false,
+AIS/GPS,NAVIGATION,,,navigation,false,false,false,false,
+GPS D,NAVIGATION,,,navigation,false,false,false,false,
+GPS,NAVIGATION,,,navigation,false,false,false,false,
+ADS-B,NAVIGATION,,,navigation,false,false,false,false,
+DME,NAVIGATION,,,navigation,false,false,false,false,
+VOR-C,NAVIGATION,,,navigation,false,false,false,false,
+GONIO,NAVIGATION,,,navigation,false,false,false,false,
+RDR MTO,RADAR,,,radar_science,false,false,false,false,
+RDR,RADAR,,,radar_science,false,false,false,false,
+RDR PFL,RADAR,,,radar_science,false,false,false,false,
+RDR COT,RADAR,,,radar_science,false,false,false,false,
+RADIOASTRO,SCIENCE,,,radar_science,false,false,false,false,
+RS,SCIENCE,,,radar_science,false,false,false,false,
+ANM,OTHER,,,other,false,false,false,false,
+TROPO,OTHER,,,other,false,false,false,false,
+ANA,OTHER,,,other,false,false,false,false,
