@@ -4,7 +4,7 @@ from datetime import date
 
 import pytest
 
-from radioref_qod.releases import parse_resources, resolve, same_source, to_manifest
+from radioref_qod.releases import parse_resources, printable, resolve, same_source, to_manifest
 
 BASE = "https://static.data.gouv.fr/resources/donnees-sur-les-installations-radioelectriques-de-plus-de-5-watts-1"
 
@@ -109,3 +109,8 @@ def test_same_source_ignores_resolution_time_but_not_republication():
     republished = {**archived, "data": {**archived["data"], "url": archived["data"]["url"] + "?v2", "sha1": "f" * 40}}
     assert not same_source(archived, republished)
     assert not same_source(archived, {**archived, "ref": None})
+
+
+def test_printable_strips_terminal_control_characters():
+    assert printable("novembre 2026\x1b[2J\r\x9b") == "novembre 2026[2J"
+    assert printable("Château d'eau é") == "Château d'eau é"

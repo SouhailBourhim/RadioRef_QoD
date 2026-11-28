@@ -1,9 +1,11 @@
 SHELL := /bin/bash
 .DEFAULT_GOAL := help
 
-# Configuration comes from .env (copied from .env.example by `make env`).
--include .env
-export
+# Configuration: variables set in the environment win, then .env, then defaults
+# (docs/decisions.md D006). .env is NOT included here: make would let it override the
+# environment and would parse `$` and `#` in values. Commands that need the database
+# settings run through scripts/env.sh; Python and docker compose read .env themselves.
+RUN     := scripts/env.sh
 
 UV      ?= uv
 PY      := .venv/bin/python
@@ -22,7 +24,8 @@ help: ## List targets
 
 env: .env ## Create .env from .env.example
 .env:
-	cp .env.example .env
+	sed "s/^PGPASSWORD=.*/PGPASSWORD=$$(od -An -N16 -tx1 /dev/urandom | tr -d ' \n')/" .env.example > .env
+	@echo "created .env with a random PGPASSWORD"
 
 install: ## Create .venv with uv (package + dev + dbt)
 	$(UV) sync
@@ -34,7 +37,7 @@ down: ## Stop PostGIS (data volume kept)
 	docker compose down
 
 schema: ## Apply sql/schema/*.sql (idempotent)
-	@for f in sql/schema/*.sql; do echo "-- $$f"; psql -X -q -v ON_ERROR_STOP=1 -f $$f || exit 1; done
+	@for f in sql/schema/*.sql; do echo "-- $$f"; $(RUN) psql -X -q -v ON_ERROR_STOP=1 -f $$f || exit 1; done
 
 releases: ## List releases on data.gouv.fr and which are loaded
 	$(PY) -m radioref_qod.cli releases
@@ -49,10 +52,10 @@ status: ## Show loaded releases and row counts
 	$(PY) -m radioref_qod.cli status
 
 dbt-build: ## dbt build (models + tests)
-	$(DBT) build $(DBT_ARGS)
+	$(RUN) $(DBT) build $(DBT_ARGS)
 
 dbt-docs: ## Generate dbt docs (dbt/target/index.html)
-	$(DBT) docs generate $(DBT_ARGS)
+	$(RUN) $(DBT) docs generate $(DBT_ARGS)
 
 test: ## Unit tests (no database needed)
 	$(PY) -m pytest -m "not db"
@@ -61,9 +64,9 @@ test-db: ## Integration tests against the local database
 	$(PY) -m pytest -m db
 
 psql: ## Open psql on the project database
-	psql -X
+	$(RUN) psql -X
 
 pipeline: up schema fetch load dbt-build ## End to end from an empty database (so far: fetch -> load -> dbt build)
 
-clean-work: ## Remove unzipped work files
-	rm -rf "$(or $(RADIOREF_DATA_DIR),data)/work"
+clean-work: ## Remove unzipped work files (waits for no fetch or load to be running)
+	scripts/clean_work.sh

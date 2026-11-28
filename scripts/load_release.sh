@@ -34,6 +34,8 @@ while [[ $# -gt 0 ]]; do
 done
 [[ -n "$mode" ]] || usage
 
+# File paths are written into the generated SQL between single quotes.
+[[ "$DATA_DIR" != *"'"* ]] || die "the data directory path must not contain a single quote: $DATA_DIR"
 lock_data_dir
 if [[ "$mode" == latest ]]; then
     release="$(latest_archived)" || die "no archived release in $ARCHIVE_DIR (run fetch first)"
@@ -111,8 +113,8 @@ alter table raw.$table attach partition $part for values in (date '$release');
 SQL
 done
 
+# :'manifest' is release.json, passed with psql -v below (quoted as a literal by psql).
 cat >> "$sql" <<SQL
-\\set manifest \`cat '$src/release.json'\`
 insert into meta.release as r (release_id, label, published_at, data_url, ref_url, data_sha256, ref_sha256,
                                data_bytes, ref_bytes, row_counts, source_meta, loaded_at)
 select date '$release',
@@ -135,7 +137,7 @@ SQL
 
 log "loading release $release into raw.* (single transaction)"
 start=$SECONDS
-psql_q --single-transaction -f "$sql" || die "load of release $release failed: transaction rolled back, database unchanged"
+psql_q --single-transaction -v manifest="$(cat "$src/release.json")" -f "$sql" || die "load of release $release failed: transaction rolled back, database unchanged"
 log "release $release loaded in $((SECONDS - start)) s: {$counts_json}"
 
 # Planner statistics for the new partitions (outside the transaction). The release is

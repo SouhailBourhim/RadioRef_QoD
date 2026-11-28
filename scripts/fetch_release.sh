@@ -68,12 +68,15 @@ download() {  # kind (data|ref)
     url="$(field "$kind.url")"
     sha1="$(field "$kind.sha1")"
     out="$tmp/$kind.zip"
-    # Only HTTPS from data.gouv.fr, and no redirect to another protocol.
+    # Only HTTPS from data.gouv.fr, and no redirect at all: data.gouv serves the zips
+    # directly, so a redirect would lead somewhere unchecked.
     [[ "$url" =~ ^https://([a-z0-9-]+\.)*data\.gouv\.fr/ ]] || die "refusing a $kind URL outside data.gouv.fr: $url"
     log "downloading $kind zip: $url"
-    curl -fsSL --proto '=https' --proto-redir '=https' --max-redirs 3 \
-        --retry 3 --retry-delay 5 --connect-timeout 30 -A "$USER_AGENT" -o "$out" "$url" \
-        || die "download failed: $url"
+    local rc=0
+    curl -fsSL --proto '=https' --max-redirs 0 \
+        --retry 3 --retry-delay 5 --connect-timeout 30 -A "$USER_AGENT" -o "$out" "$url" || rc=$?
+    [[ $rc -ne 47 ]] || die "data.gouv redirected the download, and redirects are refused: $url"
+    [[ $rc -eq 0 ]] || die "download failed (curl exit $rc): $url"
     if [[ -n "$sha1" ]]; then
         echo "$sha1  $out" | sha1sum --quiet -c - || die "SHA-1 mismatch with data.gouv for $url"
     else
@@ -87,13 +90,17 @@ download data
 download ref
 (cd "$tmp" && sha256sum data.zip ref.zip release.json > SHA256SUMS)
 
-# Publish: swap the staging directory in, then drop the previous archive if any.
+# Publish: swap the staging directory in, then drop the previous archive if any. If the
+# second rename fails, the previous archive is put back.
 old=""
 if [[ -e "$dest" ]]; then
     old="$ARCHIVE_DIR/.old-$release_id-$$"
     mv "$dest" "$old"
 fi
-mv "$tmp" "$dest"
-[[ -z "$old" ]] || rm -rf "$old"
+if ! mv "$tmp" "$dest"; then
+    [[ -z "$old" ]] || mv "$old" "$dest"
+    die "could not publish $dest (previous archive kept)"
+fi
+[[ -z "$old" ]] || rm -rf -- "$old"
 log "archived release $release_id in $dest ($(du -sh "$dest" | cut -f1))"
 echo "$release_id"

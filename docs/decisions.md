@@ -60,5 +60,7 @@ Short records of design decisions: context, decision, consequence. Newest last.
 **Decision:**
 - `PGHOST`, `PGPORT`, `PGDATABASE`, `PGUSER`, `PGPASSWORD` in `.env` are used by psql, dbt (`env_var`) and Python (pydantic-settings).
 - Variables already set in the environment take precedence over `.env`.
+- `.env` is read by `scripts/lib.sh` (scripts, and `scripts/env.sh` for psql and dbt in the Makefile), by pydantic-settings, and by docker compose. The Makefile does not include it, because make would let it override the environment and would interpret `$` and `#` in values.
+- `make env` creates `.env` with a random `PGPASSWORD`.
 
-**Consequence:** no duplicated connection settings, and any run can be pointed elsewhere by exporting variables (e.g. `RADIOREF_DATA_DIR` for tests).
+**Consequence:** no duplicated connection settings, and any run can be pointed elsewhere by exporting variables (e.g. `RADIOREF_DATA_DIR` for tests, `PGSSLMODE=verify-full` for a remote database).

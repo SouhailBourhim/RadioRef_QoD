@@ -157,6 +157,14 @@ def to_manifest(release: Release, dataset_id: str) -> dict[str, Any]:
     }
 
 
+_CONTROL_CHARS = dict.fromkeys([*range(0x20), *range(0x7F, 0xA0)])
+
+
+def printable(text: Any) -> str:
+    """Text from data.gouv without control characters, safe to print to a terminal."""
+    return str(text).translate(_CONTROL_CHARS)
+
+
 SOURCE_FIELDS = ("url", "sha1", "filesize")
 
 
@@ -223,11 +231,11 @@ def main(argv: list[str] | None = None) -> int:
         for r in releases:
             size = f"{(r.data.filesize or 0) / 1e6:.0f}" if r.data else "-"
             label = r.data.title if r.data else (r.ref.title if r.ref else "")
-            print(f"{r.release_id}\t{'yes' if r.complete else 'no'}\t{size}\t{label}\t{','.join(r.duplicates)}")
+            print(f"{r.release_id}\t{'yes' if r.complete else 'no'}\t{size}\t{printable(label)}\t{printable(','.join(r.duplicates))}")
         if args.unresolved:
             print(f"\n# {len(unresolved)} zip resources with irregular names (not resolved):")
             for u in sorted(unresolved, key=lambda u: u["filename"]):
-                print(f"# {u['filename']}\t{u['title']}")
+                print(f"# {printable(u['filename'])}\t{printable(u['title'])}")
         return 0
 
     try:

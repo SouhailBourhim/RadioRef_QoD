@@ -25,7 +25,7 @@ is first created. To change them later, recreate the database with
 `docker compose down -v` (this deletes it) and reload it with `make pipeline`.
 
 ```bash
-make env install up schema    # .env, venv (package + dbt), PostGIS, schemas
+make env install up schema    # .env (random password), venv, PostGIS, schemas
 make releases                 # releases available on data.gouv.fr
 make fetch load               # latest release -> data/archive -> raw.*
 make fetch load RELEASE=2026-09-30

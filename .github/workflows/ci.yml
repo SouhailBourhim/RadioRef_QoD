@@ -16,7 +16,7 @@ jobs:
         run: for f in scripts/*.sh; do bash -n "$f" || exit 1; done
       - name: Shellcheck
         # Entry scripts only: -x follows `source lib.sh`, whose variables they use.
-        run: shellcheck -x -S warning scripts/fetch_release.sh scripts/load_release.sh
+        run: shellcheck -x -S warning scripts/fetch_release.sh scripts/load_release.sh scripts/env.sh scripts/clean_work.sh
       - name: Unit tests
         run: uv run pytest -m "not db"
       - name: dbt parse

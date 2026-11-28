@@ -19,6 +19,9 @@ app = typer.Typer(no_args_is_help=True, add_completion=False, help=__doc__.split
 
 
 def _run_script(name: str, *args: str) -> None:
+    # argv list, no shell: `name` is one of two literal script names and the only user
+    # value is a release id normalised by _release_args, so nothing can inject a command.
+    # nosemgrep: python.lang.security.audit.dangerous-subprocess-use-audit
     result = subprocess.run([str(PROJECT_ROOT / "scripts" / name), *args], cwd=PROJECT_ROOT)
     if result.returncode != 0:
         raise typer.Exit(result.returncode)
@@ -29,8 +32,11 @@ def _release_args(release: Optional[str], latest: bool) -> list[str]:
         raise typer.BadParameter("give exactly one of --release YYYY-MM-DD or --latest")
     if latest:
         return ["--latest"]
-    date.fromisoformat(release)  # validate format early
-    return ["--release", release]
+    try:
+        release_id = date.fromisoformat(release)
+    except ValueError:
+        raise typer.BadParameter(f"release must be a date, YYYY-MM-DD, got {release!r}") from None
+    return ["--release", release_id.isoformat()]
 
 
 def _loaded_releases() -> dict[date, str] | None:
@@ -54,6 +60,9 @@ def releases_cmd(
     """List ANFR releases available on data.gouv.fr, and which ones are loaded."""
     s = get_settings()
     found, irregular = rel.parse_resources(rel.fetch_dataset(s.radioref_dataset_id))
+    if not found:
+        typer.echo(f"no standard-named release found ({len(irregular)} zips with irregular names)")
+        return
     loaded = _loaded_releases()
     shown = found if limit == 0 else found[-limit:]
     typer.echo(f"{'release_id':<12} {'complete':<9} {'data MB':>7}  {'loaded':<11} label")
@@ -62,13 +71,13 @@ def releases_cmd(
         label = r.data.title if r.data else (r.ref.title if r.ref else "")
         typer.echo(
             f"{r.release_id.isoformat():<12} {'yes' if r.complete else 'no':<9} {size:>7}  "
-            f"{'?' if loaded is None else loaded.get(r.release_id, '-'):<11} {label}"
+            f"{'?' if loaded is None else loaded.get(r.release_id, '-'):<11} {rel.printable(label)}"
         )
     typer.echo(f"\n{len(found)} standard-named releases ({found[0].release_id} -> {found[-1].release_id}), "
                f"{len(irregular)} zips with irregular names.")
     if unresolved:
         for u in sorted(irregular, key=lambda u: u["filename"]):
-            typer.echo(f"  {u['filename']:<60} {u['title']}")
+            typer.echo(f"  {rel.printable(u['filename']):<60} {rel.printable(u['title'])}")
 
 
 @app.command()
@@ -108,7 +117,7 @@ def status() -> None:
         typer.echo("no release loaded")
         return
     for release_id, label, loaded_at, counts in rows:
-        typer.echo(f"{release_id}  {label}  (loaded {loaded_at:%Y-%m-%d %H:%M})")
+        typer.echo(f"{release_id}  {rel.printable(label)}  (loaded {loaded_at:%Y-%m-%d %H:%M})")
         for table, n in sorted(counts.items()):
             typer.echo(f"    {table:<18} {n:>10,}")
 
