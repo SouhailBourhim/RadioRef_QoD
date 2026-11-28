@@ -119,7 +119,15 @@ def render(site: dict, out: Path) -> Path:
     import folium
 
     lat, lon = float(site["lat"]), float(site["lon"])
-    m = folium.Map(location=[lat, lon], zoom_start=15, tiles="OpenStreetMap", control_scale=True)
+    # The maps are opened as local files: OpenStreetMap's own tile servers refuse requests
+    # without a Referer (403 "Access blocked"), and CARTO now needs an API key, so use
+    # Esri tiles (no key): a street map and satellite imagery to see the mast itself.
+    m = folium.Map(location=[lat, lon], zoom_start=15, tiles=None, control_scale=True)
+    esri = "https://server.arcgisonline.com/ArcGIS/rest/services/{}/MapServer/tile/{{z}}/{{y}}/{{x}}"
+    folium.TileLayer(tiles=esri.format("World_Street_Map"), attr="Tiles &copy; Esri",
+                     name="Map (Esri)", max_zoom=19).add_to(m)
+    folium.TileLayer(tiles=esri.format("World_Imagery"), attr="Tiles &copy; Esri, Maxar, Earthstar Geographics",
+                     name="Satellite (Esri)", max_zoom=19).add_to(m)
     colour = {}
 
     for i, (no, sector_id, az, n_ant, aas_offset, layers) in enumerate(site["sectors"]):
@@ -151,6 +159,7 @@ def render(site: dict, out: Path) -> Path:
         folium.CircleMarker([float(nlat), float(nlon)], radius=5, color="#333333", fill=True, fill_opacity=0.7,
                             tooltip=f"{sta} - {role} - {n_sectors} sector(s) - {int(dist)} m").add_to(m)
 
+    folium.LayerControl(collapsed=False).add_to(m)
     out.parent.mkdir(parents=True, exist_ok=True)
     m.save(str(out))
     return out
