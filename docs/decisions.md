@@ -34,10 +34,17 @@ Short records of design decisions: context, decision, consequence. Newest last.
 
 ## D004 — Idempotent fetch and load keyed on checksums (M0)
 **Decision:**
-- Fetch keeps zips in `data/archive/<release_id>/` with `SHA256SUMS`, and verifies data.gouv's SHA-1 when published.
+- Fetch keeps zips in `data/archive/<release_id>/` with `release.json` and a `SHA256SUMS` covering all three files. It verifies data.gouv's SHA-1 when published.
+- Fetch skips a release only if the archive verifies **and** data.gouv still lists the same zips (URL, SHA-1, size). A republished file is downloaded again.
+- Fetch stages into a temporary directory under `data/archive/` and publishes it with a rename, so an archive is complete or absent. `load --latest` only considers archives with a `SHA256SUMS`.
+- Fetch and load take a lock on the data directory (`flock`), so they never run at the same time.
 - Load skips a release already in `meta.release` with the same SHA-256 unless `--force` is given.
+- Zips are refused before expansion if their directory announces more than 50 entries or 4 GiB.
 
-**Consequence:** the monthly pipeline can be re-run safely. The archive (65 MB per release) allows rebuilding history by replay, so raw only needs to keep recent releases in the database.
+**Consequence:**
+- The monthly pipeline can be re-run safely.
+- The archive (65 MB per release) allows rebuilding history by replay, so raw only needs to keep recent releases in the database.
+- Retention (dropping old raw partitions, pruning the archive) is not automated yet: it belongs to M5 with the history model.
 
 ## D005 — dbt tests guard transform invariants; data findings belong to QoD checks (M0)
 **Context:** on its first run, the source tests found exact duplicate support rows and emitters without a system label in the ANFR data.

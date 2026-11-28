@@ -157,6 +157,22 @@ def to_manifest(release: Release, dataset_id: str) -> dict[str, Any]:
     }
 
 
+SOURCE_FIELDS = ("url", "sha1", "filesize")
+
+
+def same_source(archived: dict[str, Any], resolved: dict[str, Any]) -> bool:
+    """True if both manifests point at the same published zips (URL, SHA-1 and size).
+
+    data.gouv gives a republished file a new URL (timestamped path) and checksum, so a
+    difference means the archive is stale even if its own SHA256SUMS still verify.
+    """
+    for kind in ("data", "ref"):
+        a, b = archived.get(kind) or {}, resolved.get(kind) or {}
+        if any(a.get(f) != b.get(f) for f in SOURCE_FIELDS):
+            return False
+    return True
+
+
 def _get_path(obj: Any, dotted: str) -> Any:
     for part in dotted.split("."):
         obj = obj[part]
@@ -181,6 +197,10 @@ def main(argv: list[str] | None = None) -> int:
     p_field.add_argument("manifest")
     p_field.add_argument("path")
 
+    p_same = sub.add_parser("same", help="exit 0 if two release.json point at the same zips, else 1")
+    p_same.add_argument("archived")
+    p_same.add_argument("resolved")
+
     args = parser.parse_args(argv)
 
     if args.cmd == "field":
@@ -188,6 +208,13 @@ def main(argv: list[str] | None = None) -> int:
             value = _get_path(json.load(fh), args.path)
         print("" if value is None else value)
         return 0
+
+    if args.cmd == "same":
+        manifests = []
+        for path in (args.archived, args.resolved):
+            with open(path, encoding="utf-8") as fh:
+                manifests.append(json.load(fh))
+        return 0 if same_source(*manifests) else 1
 
     releases, unresolved = parse_resources(fetch_dataset(args.dataset_id))
 

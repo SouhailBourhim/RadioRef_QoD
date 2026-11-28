@@ -17,7 +17,12 @@ per release. See [docs/data_dictionary.md](docs/data_dictionary.md).
 
 ## Quick start
 
-Requirements: Docker, [uv](https://docs.astral.sh/uv/), `psql`, `curl`, `unzip`.
+Requirements: Linux or WSL2 (the scripts use GNU coreutils and util-linux `flock`;
+macOS is not supported), Docker, [uv](https://docs.astral.sh/uv/), `psql`, `curl`, `unzip`.
+
+Database credentials in `.env` are applied by the PostGIS image only when its volume
+is first created. To change them later, recreate the database with
+`docker compose down -v` (this deletes it) and reload it with `make pipeline`.
 
 ```bash
 make env install up schema    # .env, venv (package + dbt), PostGIS, schemas

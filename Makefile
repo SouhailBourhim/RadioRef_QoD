@@ -14,6 +14,8 @@ RELEASE ?= latest
 release_args = $(if $(filter latest,$(RELEASE)),--latest,--release $(RELEASE))
 
 .PHONY: help env install up down schema fetch load releases status dbt-build dbt-docs test test-db psql pipeline clean-work
+# Targets such as `pipeline` list steps that must run in order: never run them in parallel.
+.NOTPARALLEL:
 
 help: ## List targets
 	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  %-12s %s\n", $$1, $$2}'
@@ -64,4 +66,4 @@ psql: ## Open psql on the project database
 pipeline: up schema fetch load dbt-build ## End to end from an empty database (so far: fetch -> load -> dbt build)
 
 clean-work: ## Remove unzipped work files
-	rm -rf data/work
+	rm -rf "$(or $(RADIOREF_DATA_DIR),data)/work"

@@ -33,16 +33,17 @@ def _release_args(release: Optional[str], latest: bool) -> list[str]:
     return ["--release", release]
 
 
-def _loaded_releases() -> dict[date, str]:
-    """Releases already in meta.release, or {} if the database is unreachable."""
+def _loaded_releases() -> dict[date, str] | None:
+    """Releases already in meta.release, or None if the database cannot be queried."""
     try:
         from radioref_qod.db import connect
 
         with connect(connect_timeout=3) as conn:
             rows = conn.execute("select release_id, loaded_at::date::text from meta.release").fetchall()
         return {r[0]: r[1] for r in rows}
-    except Exception:
-        return {}
+    except Exception as exc:  # the listing is still useful without the database
+        typer.echo(f"warning: cannot read meta.release, 'loaded' is unknown ({type(exc).__name__}: {exc})", err=True)
+        return None
 
 
 @app.command("releases")
@@ -61,7 +62,7 @@ def releases_cmd(
         label = r.data.title if r.data else (r.ref.title if r.ref else "")
         typer.echo(
             f"{r.release_id.isoformat():<12} {'yes' if r.complete else 'no':<9} {size:>7}  "
-            f"{loaded.get(r.release_id, '-'):<11} {label}"
+            f"{'?' if loaded is None else loaded.get(r.release_id, '-'):<11} {label}"
         )
     typer.echo(f"\n{len(found)} standard-named releases ({found[0].release_id} -> {found[-1].release_id}), "
                f"{len(irregular)} zips with irregular names.")

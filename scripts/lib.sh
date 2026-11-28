@@ -14,6 +14,7 @@ if [[ -f "$ROOT/.env" ]]; then
 fi
 export PGHOST="${PGHOST:-localhost}" PGPORT="${PGPORT:-5433}" PGDATABASE="${PGDATABASE:-radioref}"
 export PGUSER="${PGUSER:-radioref}" PGPASSWORD="${PGPASSWORD:-radioref}"
+export PGCONNECT_TIMEOUT="${PGCONNECT_TIMEOUT:-10}"
 RADIOREF_DATASET_ID="${RADIOREF_DATASET_ID:-551d4ff3c751df55da0cd89f}"
 DATA_DIR="${RADIOREF_DATA_DIR:-data}"
 [[ "$DATA_DIR" = /* ]] || DATA_DIR="$ROOT/$DATA_DIR"
@@ -43,3 +44,32 @@ check_release_id() {
     date -d "$1" >/dev/null 2>&1 || die "invalid date '$1'"
 }
 compact_id() { echo "${1//-/}"; }
+
+# One fetch or load at a time per data directory: a forced fetch must not replace an
+# archive that a load is reading, and two loads must not share a work directory.
+lock_data_dir() {
+    mkdir -p "$DATA_DIR"
+    exec 9>"$DATA_DIR/.lock"
+    flock -n 9 || die "another fetch or load is running on $DATA_DIR (lock file $DATA_DIR/.lock)"
+}
+
+# Newest archived release whose SHA256SUMS exists (fetch publishes it last), if any.
+latest_archived() {
+    local d latest=""
+    for d in "$ARCHIVE_DIR"/[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]; do  # sorted by the glob
+        if [[ -f "$d/SHA256SUMS" ]]; then latest="${d##*/}"; fi
+    done
+    [[ -n "$latest" ]] && echo "$latest"
+}
+
+# Refuse a zip whose directory announces too many entries or too many bytes before it is
+# expanded. ANFR zips hold 4-5 files and ~380 MB uncompressed (2026): the limits leave ~10x.
+MAX_ZIP_ENTRIES=50
+MAX_ZIP_BYTES=$((4 * 1024 * 1024 * 1024))
+check_zip_size() {  # path to a zip
+    local entries bytes
+    read -r entries _ bytes _ < <(unzip -Zt "$1" 2>/dev/null) || die "cannot read the zip directory of $1"
+    [[ "$entries" =~ ^[0-9]+$ && "$bytes" =~ ^[0-9]+$ ]] || die "unexpected zip summary for $1"
+    (( entries <= MAX_ZIP_ENTRIES )) || die "$1 has $entries entries (limit $MAX_ZIP_ENTRIES)"
+    (( bytes <= MAX_ZIP_BYTES )) || die "$1 expands to $bytes bytes (limit $MAX_ZIP_BYTES)"
+}

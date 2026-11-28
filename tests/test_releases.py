@@ -4,7 +4,7 @@ from datetime import date
 
 import pytest
 
-from radioref_qod.releases import parse_resources, resolve, to_manifest
+from radioref_qod.releases import parse_resources, resolve, same_source, to_manifest
 
 BASE = "https://static.data.gouv.fr/resources/donnees-sur-les-installations-radioelectriques-de-plus-de-5-watts-1"
 
@@ -99,3 +99,13 @@ def test_manifest_contents():
     assert m["published_at"] == "2026-11-06T08:30:15+00:00"
     assert m["data"]["filename"] == "20261031-export-etalab-data.zip"
     assert m["ref"]["filename"] == "20261031-export-etalab-ref.zip"
+
+
+def test_same_source_ignores_resolution_time_but_not_republication():
+    releases, _ = parse_resources(DATASET)
+    archived = to_manifest(resolve(releases), "551d4ff3c751df55da0cd89f")
+    again = {**archived, "resolved_at": "2030-01-01T00:00:00+00:00"}
+    assert same_source(archived, again)
+    republished = {**archived, "data": {**archived["data"], "url": archived["data"]["url"] + "?v2", "sha1": "f" * 40}}
+    assert not same_source(archived, republished)
+    assert not same_source(archived, {**archived, "ref": None})

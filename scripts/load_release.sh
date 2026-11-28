@@ -8,26 +8,36 @@
 # upsert meta.release. Any failure rolls the whole release back.
 #
 # Usage: scripts/load_release.sh (--latest | --release YYYY-MM-DD) [--force] [--keep-work]
-#   --latest     most recent release in data/archive/
+#   --latest     most recent complete release in data/archive/
 #   --keep-work  keep the unzipped files in data/work/<release_id>/
 set -euo pipefail
 source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
 
 usage() { sed -n '2,13p' "$0" | sed 's/^# \{0,1\}//'; exit 1; }
 
-release="" force=0 keep_work=0
+mode="" release="" force=0 keep_work=0
 while [[ $# -gt 0 ]]; do
     case "$1" in
-        --latest) release="$(ls -1 "$ARCHIVE_DIR" 2>/dev/null | grep -E '^[0-9]{4}-[0-9]{2}-[0-9]{2}$' | sort | tail -n1)"
-                  [[ -n "$release" ]] || die "no archived release in $ARCHIVE_DIR (run fetch first)"; shift ;;
-        --release) release="${2:-}"; shift 2 ;;
+        --latest|--release)
+            [[ -z "$mode" ]] || die "give only one of --latest or --release"
+            if [[ "$1" == --latest ]]; then
+                mode=latest; shift
+            else
+                [[ $# -ge 2 ]] || die "--release needs a date, YYYY-MM-DD"
+                mode=release; release="$2"; shift 2
+            fi ;;
         --force) force=1; shift ;;
         --keep-work) keep_work=1; shift ;;
         -h|--help) usage ;;
         *) die "unknown argument: $1" ;;
     esac
 done
-[[ -n "$release" ]] || usage
+[[ -n "$mode" ]] || usage
+
+lock_data_dir
+if [[ "$mode" == latest ]]; then
+    release="$(latest_archived)" || die "no archived release in $ARCHIVE_DIR (run fetch first)"
+fi
 check_release_id "$release"
 rid="$(compact_id "$release")"
 
@@ -48,13 +58,18 @@ work="$WORK_DIR/$release"
 rm -rf "$work"
 mkdir -p "$work"
 [[ $keep_work -eq 1 ]] || trap 'rm -rf "$work"' EXIT
-unzip -q -o "$src/data.zip" -d "$work"
-unzip -q -o "$src/ref.zip" -d "$work"
+for zip in data.zip ref.zip; do
+    check_zip_size "$src/$zip"
+    unzip -q -o "$src/$zip" -d "$work"
+done
 
 sql="$work/load.sql"
 {
     echo "\\set ON_ERROR_STOP on"
     echo "set client_min_messages = warning;"
+    # Attaching partitions locks the parent tables: fail rather than queue behind a long
+    # query (dbt, Metabase) holding them.
+    echo "set lock_timeout = '60s';"
 } > "$sql"
 counts_json=""
 
@@ -123,7 +138,8 @@ start=$SECONDS
 psql_q --single-transaction -f "$sql" || die "load of release $release failed: transaction rolled back, database unchanged"
 log "release $release loaded in $((SECONDS - start)) s: {$counts_json}"
 
-# Planner statistics for the new partitions (outside the transaction).
+# Planner statistics for the new partitions (outside the transaction). The release is
+# already committed: a failure here is a warning, and autovacuum analyzes later anyway.
 for table in "${DATA_TABLES[@]}" "${REF_TABLES[@]}"; do
     echo "analyze raw.${table}_r${rid};"
-done | psql_q
+done | psql_q || log "WARNING: analyze failed; release $release is loaded, autovacuum will analyze it later"
