@@ -15,7 +15,7 @@ DBT_ARGS := --project-dir dbt --profiles-dir dbt
 RELEASE ?= latest
 release_args = $(if $(filter latest,$(RELEASE)),--latest,--release $(RELEASE))
 
-.PHONY: help env install up down schema fetch load releases status dbt-deps dbt-seed dbt-build dbt-docs seeds-insee map test test-db psql pipeline clean-work
+.PHONY: help env install up down schema fetch load releases status dbt-deps dbt-seed dbt-build dbt-docs seeds-insee map checks checks-list checks-validate checks-catalog test test-db psql pipeline clean-work
 # Targets such as `pipeline` list steps that must run in order: never run them in parallel.
 .NOTPARALLEL:
 
@@ -67,6 +67,19 @@ map: ## Map of one site to check its sectors (STA=0292750008 [RELEASE=YYYY-MM-DD
 	@test -n "$(STA)" || { echo "usage: make map STA=<station id>"; exit 1; }
 	$(PY) -m radioref_qod.cli map site $(STA) $(if $(filter latest,$(RELEASE)),,--release $(RELEASE))
 
+checks: ## Run the QoD checks (RELEASE=latest|YYYY-MM-DD [FAMILY=data|radio] [ONLY=RAD_003])
+	$(PY) -m radioref_qod.cli checks run $(if $(filter latest,$(RELEASE)),,--release $(RELEASE)) \
+		$(if $(FAMILY),--family $(FAMILY)) $(foreach c,$(ONLY),--only $(c))
+
+checks-list: ## List the checks in sql/checks
+	$(PY) -m radioref_qod.cli checks list
+
+checks-validate: ## Validate the check headers (no database)
+	$(PY) -m radioref_qod.cli checks validate
+
+checks-catalog: ## Regenerate docs/checks_catalog.md from the check headers
+	$(PY) -m radioref_qod.cli checks catalog
+
 dbt-docs: ## Generate dbt docs (dbt/target/index.html)
 	$(RUN) $(DBT) docs generate $(DBT_ARGS)
 
@@ -79,7 +92,7 @@ test-db: ## Integration tests against the local database
 psql: ## Open psql on the project database
 	$(RUN) psql -X
 
-pipeline: up schema fetch load dbt-build ## End to end from an empty database: fetch -> load -> radio model + tests
+pipeline: up schema fetch load dbt-build checks ## End to end from an empty database: fetch -> load -> radio model -> checks
 
 clean-work: ## Remove unzipped work files (waits for no fetch or load to be running)
 	scripts/clean_work.sh
