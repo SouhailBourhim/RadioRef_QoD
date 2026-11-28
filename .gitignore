@@ -4,6 +4,7 @@
 # Downloaded ANFR releases, unzipped work files, generated outputs
 data/
 output/
+tests/fixtures/build/
 
 # Python
 .venv/

@@ -78,6 +78,7 @@ seeds:
         band_family: text
         f_low_mhz: numeric
         f_high_mhz: numeric
+        max_hop_km: numeric
         source: text
     licensed_bands:
       +column_types:

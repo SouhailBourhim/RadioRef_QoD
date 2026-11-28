@@ -32,4 +32,7 @@ packages = ["src/radioref_qod"]
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 addopts = "-q"
-markers = ["db: needs the local PostGIS database with at least one release loaded"]
+markers = [
+    "db: needs the local PostGIS database with at least one release loaded",
+    "fixtures: needs the fixture database built by `make fixtures`",
+]

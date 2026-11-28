@@ -15,7 +15,7 @@ DBT_ARGS := --project-dir dbt --profiles-dir dbt
 RELEASE ?= latest
 release_args = $(if $(filter latest,$(RELEASE)),--latest,--release $(RELEASE))
 
-.PHONY: help env install up down schema fetch load releases status dbt-deps dbt-seed dbt-build dbt-docs seeds-insee geo-communes map checks checks-list checks-validate checks-catalog test test-db psql pipeline clean-work
+.PHONY: help env install up down schema fetch load releases status dbt-deps dbt-seed dbt-build dbt-docs seeds-insee geo-communes map checks checks-list checks-validate checks-catalog fixtures test-fixtures test test-db psql pipeline clean-work
 # Targets such as `pipeline` list steps that must run in order: never run them in parallel.
 .NOTPARALLEL:
 
@@ -86,8 +86,27 @@ checks-catalog: ## Regenerate docs/checks_catalog.md from the check headers
 dbt-docs: ## Generate dbt docs (dbt/target/index.html)
 	$(RUN) $(DBT) docs generate $(DBT_ARGS)
 
+# Fixture network (tests/fixtures/network.py) through the real pipeline, in its own
+# database (decision D013): generate the release, load it, build the model, run the checks.
+FIXTURE_DB  ?= radioref_fixtures
+FIXTURE_DIR := tests/fixtures/build
+FIX := PGDATABASE=$(FIXTURE_DB) RADIOREF_DATA_DIR=$(FIXTURE_DIR)
+fixtures: ## Build the fixture database and run the checks on it (FIXTURE_DB=radioref_fixtures)
+	@$(RUN) psql -X -d postgres -tAc "select 1 from pg_database where datname = '$(FIXTURE_DB)'" | grep -q 1 \
+		|| $(RUN) createdb $(FIXTURE_DB)
+	@for f in sql/schema/*.sql; do $(FIX) PGOPTIONS='-c client_min_messages=warning' $(RUN) psql -X -q -v ON_ERROR_STOP=1 -f $$f || exit 1; done
+	$(PY) -m tests.fixtures.build $(FIXTURE_DIR)
+	$(FIX) scripts/load_release.sh --release 2026-10-31 --force
+	$(FIX) $(RUN) $(DBT) deps $(DBT_ARGS) --quiet
+	$(FIX) $(RUN) $(DBT) build $(DBT_ARGS)
+	PGDATABASE=$(FIXTURE_DB) $(PY) -m radioref_qod.cli geo communes --departements 22,29,35,56
+	$(FIX) $(PY) -m radioref_qod.cli checks run --release 2026-10-31 || true
+
+test-fixtures: ## Score the checks on the fixtures: expected hits, decoys, precision/recall
+	$(FIX) $(PY) -m pytest -m fixtures
+
 test: ## Unit tests (no database needed)
-	$(PY) -m pytest -m "not db"
+	$(PY) -m pytest -m "not db and not fixtures"
 
 test-db: ## Integration tests against the local database
 	$(PY) -m pytest -m db

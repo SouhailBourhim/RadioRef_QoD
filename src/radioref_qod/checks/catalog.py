@@ -21,20 +21,24 @@ given by qod.release_id().
 from __future__ import annotations
 
 import hashlib
+import os
 import re
 from dataclasses import dataclass
 from pathlib import Path
 
 from radioref_qod.config import PROJECT_ROOT
 
-CHECKS_DIR = PROJECT_ROOT / "sql" / "checks"
+# RADIOREF_CHECKS_DIR points the runner and the fixture harness at another directory
+# (e.g. a draft folder while writing a check).
+CHECKS_DIR = Path(os.environ.get("RADIOREF_CHECKS_DIR") or PROJECT_ROOT / "sql" / "checks")
 
 REQUIRED = ("id", "family", "dimension", "severity", "title_fr", "description_fr", "radio_impact_fr", "entity")
 ALLOWED = {
     "family": {"data", "radio"},
     "dimension": {"completeness", "validity", "uniqueness", "integrity", "consistency", "plausibility"},
     "severity": {"low", "medium", "high"},
-    "entity": {"support", "station", "antenna", "emitter", "carrier_block", "site", "sector", "cell", "fh_link"},
+    "entity": {"support", "station", "antenna", "emitter", "carrier_block", "site", "site_layer", "sector", "cell",
+               "fh_link"},
 }
 RESULT_COLUMNS = ("entity_type", "entity_key", "details")
 ID_PATTERN = re.compile(r"^[A-Z]{2,4}_\d{3}$")

@@ -41,13 +41,16 @@ def fetch(cache_dir: Path, source: Source = COMMUNES, update: bool = False) -> P
     return path
 
 
-def read_communes(path: Path) -> list[tuple[str, str, str | None, str, str | None, str]]:
-    """(com_code, com_name, departement, kind, parent_com_code, geometry GeoJSON) per feature."""
+def read_communes(path: Path, departements: set[str] | None = None) -> list[tuple[str, str, str | None, str, str | None, str]]:
+    """(com_code, com_name, departement, kind, parent_com_code, geometry GeoJSON) per feature,
+    optionally only for some departements (the fixtures load Bretagne only)."""
     with gzip.open(path, "rt", encoding="utf-8") as f:
         features = json.load(f)["features"]
     rows = []
     for feat in features:
         p = feat["properties"]
+        if departements and p.get("departement") not in departements:
+            continue
         parent = p.get("commune")
         rows.append((p["code"], p["nom"], p.get("departement"),
                      "arrondissement" if parent else "commune", parent, json.dumps(feat["geometry"])))

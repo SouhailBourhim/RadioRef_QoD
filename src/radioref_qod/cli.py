@@ -148,13 +148,14 @@ app.add_typer(geo_app, name="geo")
 @geo_app.command("communes")
 def geo_communes(
     update: bool = typer.Option(False, help="accept a source file whose SHA-256 changed (review it)"),
+    departements: Optional[str] = typer.Option(None, help="only these departements, comma-separated (e.g. 22,29,35,56)"),
 ) -> None:
     """Load geo.commune: commune contours COG 2026 (Etalab, from IGN ADMIN EXPRESS COG)."""
     from radioref_qod import geo
     from radioref_qod.db import connect
 
     path = geo.fetch(get_settings().data_dir / "geo", update=update)
-    rows = geo.read_communes(path)
+    rows = geo.read_communes(path, set(departements.split(",")) if departements else None)
     with connect() as conn:
         n = geo.load_communes(conn, rows)
     typer.echo(f"geo.commune: {n:,} contours from {path.name}")
