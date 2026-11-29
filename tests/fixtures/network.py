@@ -260,7 +260,7 @@ def build() -> tuple[list[Station], list[Expect], list[Decoy]]:
         for e in a.emitters:
             if e.system == "UMTS 900":
                 e.blocks = [(x, y, "M") for x, y in UMTS900_OLD]
-    # RAD_012: E-band hop of about 13 km (Saint-Divy - Brest).
+    # RAD_012: E-band hop of about 12 km (Saint-Divy - Brest).
     a = add("rad012_long_a", Station(20, BOUYGUES, "29245", 48.45285, -4.32732, tri()))
     b = add("rad012_long_b", Station(21, BOUYGUES, "29019", 48.39500, -4.46300, tri()))
     long_a, long_b = point_dishes(a, b, [EBAND])
@@ -344,7 +344,7 @@ def build() -> tuple[list[Station], list[Expect], list[Decoy]]:
         Expect("RAD_009", "site", S["rad009_anchor"].sta, "NR without LTE"),
         Expect("RAD_012", "fh_link", k_ant(S["rad012_unpaired"], lonely), "no far end"),
         Expect("RAD_012", "fh_link", min(k_ant(S["rad012_long_a"], long_a), k_ant(S["rad012_long_b"], long_b)),
-               "E-band hop of 13 km"),
+               "E-band hop of 12 km"),
         Expect("RAD_015", "site", S["rad015"].sta, "UMTS 900 on the pre-2025 layout"),
     ]
     decoys = [

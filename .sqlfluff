@@ -1,0 +1,33 @@
+# sqlfluff lints the QoD checks (sql/checks/*.sql): plain PostgreSQL, no templating.
+# A small rule set: layout and capitalisation, plus a few correctness rules. Rules
+# that would fight the house style (lower-case SQL, explicit aliases) are configured
+# below; style is not a reason for a check to fail CI on its own.
+[sqlfluff]
+dialect = postgres
+templater = raw
+rules = core
+exclude_rules = AM04, ST06, ST07, RF04, CV11
+max_line_length = 120
+
+[sqlfluff:indentation]
+tab_space_size = 4
+indented_joins = false
+indented_using_on = true
+
+[sqlfluff:rules:capitalisation.keywords]
+capitalisation_policy = lower
+
+[sqlfluff:rules:capitalisation.functions]
+extended_capitalisation_policy = lower
+
+[sqlfluff:rules:capitalisation.literals]
+capitalisation_policy = lower
+
+[sqlfluff:rules:capitalisation.types]
+extended_capitalisation_policy = lower
+
+[sqlfluff:rules:aliasing.table]
+aliasing = explicit
+
+[sqlfluff:rules:aliasing.column]
+aliasing = explicit

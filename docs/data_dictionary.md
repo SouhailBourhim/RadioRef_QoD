@@ -303,3 +303,21 @@ Seeds (schema `seeds`):
 | `commune_passage` | old commune codes → current commune |
 | `island_communes` | small islands without a fixed link |
 | `licensed_bands` | licensed blocks from ARCEP (`scripts/build_licensed_bands.py`) |
+
+## 8. Checks and reference geography (`qod.*`, `geo.*`, M2)
+
+| Table | Key | Content |
+|---|---|---|
+| `qod.check_def` | `check_id` | One row per check, from its header: family, dimension, severity, French title, description and radio impact, entity, file, SHA-256 |
+| `qod.run` | `run_id` | One run of the runner for one release: status (`ok`, `partial`, `failed`), commit, arguments |
+| `qod.check_run` | (`run_id`, `check_id`) | Outcome of one check: `ok` or `error`, number of results and of waived results, duration, error text |
+| `qod.result` | (`run_id`, `check_id`, `entity_type`, `entity_key`) | One finding, with its `fingerprint` and `details` (jsonb), plus `exception_id` if waived |
+| `qod.exception` | `exception_id` | Waived finding, by `fingerprint`: reason, author, `valid_until` |
+| `ref.fh_link` | (`release_id`, `sta_nm_anfr`, `aer_id`) | One row per FH dish: its far end, `length_m`, bearing errors at both ends, `band_match`, `link_band_families`, `is_paired` |
+| `geo.commune` | `com_code` | Commune contours COG 2026 (Etalab 5 m, from IGN ADMIN EXPRESS COG), including the Paris, Lyon and Marseille arrondissements; `geom_2154` for metropolitan France |
+
+Seed `fh_band_family`: the FH band families (6 GHz … E-band), with their frequency range, plausible maximum hop and ECC/ERC reference.
+
+Row counts on 2026-10-31:
+- `ref.fh_link`: 63,179 dishes (Orange declares none);
+- `geo.commune`: 35,014 contours.

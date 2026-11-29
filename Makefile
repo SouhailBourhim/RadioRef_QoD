@@ -15,7 +15,7 @@ DBT_ARGS := --project-dir dbt --profiles-dir dbt
 RELEASE ?= latest
 release_args = $(if $(filter latest,$(RELEASE)),--latest,--release $(RELEASE))
 
-.PHONY: help env install up down schema fetch load releases status dbt-deps dbt-seed dbt-build dbt-docs seeds-insee geo-communes map checks checks-list checks-validate checks-catalog fixtures test-fixtures test test-db psql pipeline clean-work
+.PHONY: help env install up down schema fetch load releases status dbt-deps dbt-seed dbt-build dbt-docs seeds-insee geo-communes map checks checks-list checks-validate checks-catalog lint-sql fixtures test-fixtures test test-db psql pipeline clean-work
 # Targets such as `pipeline` list steps that must run in order: never run them in parallel.
 .NOTPARALLEL:
 
@@ -82,6 +82,9 @@ checks-validate: ## Validate the check headers (no database)
 
 checks-catalog: ## Regenerate docs/checks_catalog.md from the check headers
 	$(PY) -m radioref_qod.cli checks catalog
+
+lint-sql: ## Lint the check SQL with sqlfluff (sql/checks and the example check)
+	.venv/bin/sqlfluff lint sql/checks tests/checks
 
 dbt-docs: ## Generate dbt docs (dbt/target/index.html)
 	$(RUN) $(DBT) docs generate $(DBT_ARGS)

@@ -20,7 +20,8 @@ select
         'radiating_layers', s.radiating_layers
     ) as details
 from ref.site as s
-where s.release_id = qod.release_id()
-  and s.site_role = 'macro'
-  and s.n_sectors > 6
+where
+    s.release_id = qod.release_id()
+    and s.site_role = 'macro'
+    and s.n_sectors > 6
 order by s.sta_nm_anfr;
