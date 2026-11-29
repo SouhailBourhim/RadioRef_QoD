@@ -16,7 +16,10 @@ dependencies = [
 radioref-qod = "radioref_qod.cli:app"
 
 [dependency-groups]
-dev = ["pytest>=8"]
+dev = [
+    "pytest>=8",
+    "sqlfluff>=4.5.0",
+]
 dbt = ["dbt-postgres>=1.9"]
 
 [tool.uv]
@@ -32,4 +35,7 @@ packages = ["src/radioref_qod"]
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 addopts = "-q"
-markers = ["db: needs the local PostGIS database with at least one release loaded"]
+markers = [
+    "db: needs the local PostGIS database with at least one release loaded",
+    "fixtures: needs the fixture database built by `make fixtures`",
+]

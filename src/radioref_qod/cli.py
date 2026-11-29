@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import subprocess
 from datetime import date
+from pathlib import Path
 from typing import Optional
 
 import typer
@@ -138,6 +139,135 @@ def seeds_insee(
     counts = insee.build(PROJECT_ROOT / "dbt" / "seeds", update=update)
     for name, n in counts.items():
         typer.echo(f"{name}.csv: {n:,} rows")
+
+
+geo_app = typer.Typer(no_args_is_help=True, help="Reference geography in geo.* (commune contours).")
+app.add_typer(geo_app, name="geo")
+
+
+@geo_app.command("communes")
+def geo_communes(
+    update: bool = typer.Option(False, help="accept a source file whose SHA-256 changed (review it)"),
+    departements: Optional[str] = typer.Option(None, help="only these departements, comma-separated (e.g. 22,29,35,56)"),
+) -> None:
+    """Load geo.commune: commune contours COG 2026 (Etalab, from IGN ADMIN EXPRESS COG)."""
+    from radioref_qod import geo
+    from radioref_qod.db import connect
+
+    path = geo.fetch(get_settings().data_dir / "geo", update=update)
+    rows = geo.read_communes(path, set(departements.split(",")) if departements else None)
+    with connect() as conn:
+        n = geo.load_communes(conn, rows)
+    typer.echo(f"geo.commune: {n:,} contours from {path.name}")
+
+
+checks_app = typer.Typer(no_args_is_help=True, help="QoD checks: sql/checks/*.sql, results in qod.*.")
+app.add_typer(checks_app, name="checks")
+
+
+def _catalog(directory: Optional[Path]):
+    from radioref_qod.checks import catalog
+
+    checks, errors = catalog.discover(directory or catalog.CHECKS_DIR)
+    for e in errors:
+        typer.echo(f"invalid check: {e}", err=True)
+    return checks, errors
+
+
+@checks_app.command("list")
+def checks_list(directory: Optional[Path] = typer.Option(None, "--dir", help="check directory (default sql/checks)")) -> None:
+    """List the checks with their family, severity and title."""
+    checks, errors = _catalog(directory)
+    for c in checks:
+        typer.echo(f"{c.check_id:<8} {c.family:<5} {c.severity:<6} {c.entity:<13} {c.title_fr}")
+    typer.echo(f"{len(checks)} check(s)" + (f", {len(errors)} invalid" if errors else ""))
+    if errors:
+        raise typer.Exit(1)
+
+
+@checks_app.command("validate")
+def checks_validate(directory: Optional[Path] = typer.Option(None, "--dir", help="check directory (default sql/checks)")) -> None:
+    """Validate the check headers (no database needed). Exit 1 if any is invalid."""
+    checks, errors = _catalog(directory)
+    if errors:
+        raise typer.Exit(1)
+    typer.echo(f"{len(checks)} check header(s) valid")
+
+
+@checks_app.command("run")
+def checks_run(
+    release: Optional[str] = typer.Option(None, help="extract date, YYYY-MM-DD (default: latest in ref.site)"),
+    family: Optional[str] = typer.Option(None, help="only this family: data or radio"),
+    only: Optional[list[str]] = typer.Option(None, help="only this check id (repeatable)"),
+    directory: Optional[Path] = typer.Option(None, "--dir", help="check directory (default sql/checks)"),
+    timeout: int = typer.Option(600, help="statement timeout per check, in seconds"),
+) -> None:
+    """Run the checks for one release; findings go to qod.result."""
+    import logging
+
+    from radioref_qod.checks import catalog, runner
+    from radioref_qod.db import connect
+
+    logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
+    checks, errors = _catalog(directory)
+    if errors:
+        raise typer.Exit(1)
+    try:
+        checks = catalog.select(checks, family, only)
+    except catalog.CheckFileError as exc:
+        raise typer.BadParameter(str(exc)) from None
+    if not checks:
+        typer.echo("no check to run")
+        return
+    with connect(autocommit=True) as conn:
+        if release:
+            release_id = date.fromisoformat(release)
+        else:
+            release_id = conn.execute("select max(release_id) from ref.site").fetchone()[0]
+            if release_id is None:
+                raise typer.BadParameter("ref.site is empty: run make dbt-build first")
+        outcome = runner.run(conn, checks, release_id, {"family": family, "only": only}, timeout)
+    typer.echo(f"run {outcome.run_id}, release {outcome.release_id}: {outcome.status}")
+    for c in outcome.checks:
+        detail = f"{c.n_results:>7,} result(s), {c.n_waived:,} waived" if c.status == "ok" else c.error
+        typer.echo(f"  {c.check_id:<8} {c.status:<5} {c.duration_ms / 1000:>6.1f} s  {detail}")
+    if outcome.status != "ok":
+        raise typer.Exit(1)
+
+
+@checks_app.command("waive")
+def checks_waive(
+    check: str = typer.Option(..., help="check id, e.g. RAD_003"),
+    entity: str = typer.Option(..., help="entity_key as returned by the check"),
+    reason: str = typer.Option(..., help="why this is a genuine configuration"),
+    author: str = typer.Option(..., help="who validated it"),
+    until: Optional[str] = typer.Option(None, help="expiry date, YYYY-MM-DD (default: none)"),
+    entity_type: Optional[str] = typer.Option(None, help="entity_type, if not the check's declared entity"),
+) -> None:
+    """Record an exception: later results with this fingerprint are kept but marked as waived."""
+    from radioref_qod.checks import runner
+    from radioref_qod.db import connect
+
+    valid_until = date.fromisoformat(until) if until else None
+    with connect() as conn:
+        try:
+            exception_id = runner.waive(conn, check, entity, reason, author, valid_until, entity_type)
+        except LookupError as exc:
+            raise typer.BadParameter(str(exc)) from None
+    typer.echo(f"exception {exception_id} recorded for {check} {entity}")
+
+
+@checks_app.command("catalog")
+def checks_catalog(directory: Optional[Path] = typer.Option(None, "--dir", help="check directory (default sql/checks)")) -> None:
+    """Write docs/checks_catalog.md from the check headers."""
+    from radioref_qod.checks import catalog
+
+    checks, errors = _catalog(directory)
+    if errors:
+        raise typer.Exit(1)
+    out = PROJECT_ROOT / "docs" / "checks_catalog.md"
+    out.write_text(catalog.catalog_markdown(checks), encoding="utf-8")
+    typer.echo(f"{out} ({len(checks)} check(s))")
 
 
 @app.command()

@@ -18,8 +18,53 @@ jobs:
         # Entry scripts only: -x follows `source lib.sh`, whose variables they use.
         run: shellcheck -x -S warning scripts/fetch_release.sh scripts/load_release.sh scripts/env.sh scripts/clean_work.sh
       - name: Unit tests
-        run: uv run pytest -m "not db"
+        run: uv run pytest -m "not db and not fixtures"
+      - name: Check headers
+        run: uv run radioref-qod checks validate
+      - name: Lint check SQL
+        run: uv run sqlfluff lint sql/checks tests/checks
       - name: dbt parse
         run: |
           uv run dbt deps --project-dir dbt --profiles-dir dbt
           uv run dbt parse --project-dir dbt --profiles-dir dbt
+
+  # The fixture network through the real pipeline (decision D013): generate the ANFR
+  # release, load it with scripts/load_release.sh, dbt build, load the Bretagne commune
+  # contours, run the checks, then score them against the expected hits and decoys.
+  fixtures:
+    runs-on: ubuntu-latest
+    services:
+      db:
+        image: postgis/postgis:16-3.5
+        env:
+          POSTGRES_DB: radioref
+          POSTGRES_USER: radioref
+          POSTGRES_PASSWORD: radioref
+        ports:
+          - 5433:5432
+        options: >-
+          --health-cmd "pg_isready -U radioref -d radioref"
+          --health-interval 5s --health-timeout 5s --health-retries 20
+    env:
+      PGHOST: localhost
+      PGPORT: "5433"
+      PGUSER: radioref
+      PGPASSWORD: radioref
+      PGDATABASE: radioref
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+      - name: Install
+        run: uv sync
+      - name: Cache commune contours
+        uses: actions/cache@v4
+        with:
+          path: data/geo
+          key: geo-${{ hashFiles('src/radioref_qod/geo.py') }}
+      - name: Fixture database and checks
+        run: make fixtures
+      - name: Score the checks on the fixtures
+        run: make test-fixtures
+      - name: Check quality table
+        if: always()
+        run: cat output/checks_quality.md 2>/dev/null || echo "no check written yet"

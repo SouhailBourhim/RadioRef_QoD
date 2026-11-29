@@ -61,3 +61,49 @@ Questions to answer:
 - ARCEP, the mobile frequency band pages, and the New Deal mobile page.
 - Holma & Toskala, *LTE for UMTS*: the chapters on radio network planning.
 - `docs/radio_assumptions.md` A2–A5: how the model encodes all of this.
+
+---
+
+## Chapter 2: Why each check matters (M2) (to write)
+
+**Goal:** for each M2 check, explain to a radio engineer in a hurry what the anomaly means on the network, and to a data engineer why it can't simply be "fixed in the data". About 3–4 pages, one short section per family.
+
+### 2.1 What a planning referential is for
+Questions to answer:
+- What does a radio engineer do with a site database? Think of coverage predictions, neighbour planning, interference studies and frequency planning.
+- Which of those break when an azimuth, a height, a position or a block is wrong?
+- Why is a false positive costly? An engineer checks it in the field or in Cartoradio. The fixtures' decoys and the precision table (`output/checks_quality.md`) exist for that reason.
+
+### 2.2 Data foundations (DAT_001–007)
+- Why does a missing azimuth or a wrong height matter more than a missing address?
+- Integer DMS seconds put every site within ±30 m: why is 50 m the right buffer for DAT_005, and what does a lat/lon swap look like on a map?
+- What is a "phantom cell" (DAT_006), and why does it distort interference studies?
+
+### 2.3 Frequencies and licences (RAD_001, RAD_002, RAD_015)
+- What is a licence block, as opposed to a channel? Why does ANFR declare blocks, and what does FDD pairing (duplex spacing) tell you?
+- **The 2025 reassignment:** what changed at 900 MHz on 08/02/2025? Why are about 47,000 sites still declared on the old edges, and what would an engineer do with RAD_015 rather than RAD_001?
+- What is a pooled four-operator carrier (New Deal / DCC), and why is it not an unlicensed block?
+
+From our data (2026-10-31):
+
+| Check | Hits |
+|---|---|
+| RAD_001 | 385 cells |
+| RAD_002 | 796 cells |
+| RAD_015 | 52,492 sites |
+
+### 2.4 Sector and layer consistency (RAD_003, RAD_004, RAD_009)
+- Why is a 40° gap between two sectors an anomaly, while 90/90/180 is a corridor design?
+- A layer missing on one sector: a missing record, or a deliberate choice? How does the list of retiring technologies change the answer?
+- Why does the NR 3500 AAS normally sit on its panel's azimuth, what does a 10° or 20° offset suggest, and what is an NSA anchor?
+
+### 2.5 Transmission (RAD_012)
+- What is a microwave backhaul link, and why must both ends point at each other?
+- **Hop length:** why do rain fade and frequency cap it, with 80 GHz at a few km and 6 GHz at tens of km? See ITU-R P.530.
+- Why is an FH link an independent witness of a site's position and azimuth? It will feed the M3 correction proposals.
+
+### References
+- ITU-R P.530 (terrestrial line-of-sight link design), P.837 (rain rates).
+- ECC/ERC recommendations per FH band (`dbt/seeds/fh_band_family.csv`).
+- 3GPP TS 36.101 / 38.101-1 (bands, duplex spacing), TS 37.340 (EN-DC).
+- ARCEP: holdings and allocation chart (`dbt/seeds/licensed_bands.csv`); New Deal mobile.

@@ -92,3 +92,55 @@ The INSEE 7-level commune density grid (method 2025, geography 2026) is grouped 
 - ANFR coordinates are degrees-minutes-seconds with integer seconds: ±15 m north–south, ±11 m east–west at 45°N, so a support can be off by up to about 30 m.
 - Distances use Lambert-93 (EPSG:2154), metropolitan France only.
 - Supports closer than 50 m share a `location_id`.
+
+## Checks and links (M2)
+
+### B1. Check scope (*convention*, brief §6)
+- **Default scope:** radiating cells of macro sites.
+- **Wider scope:**
+  - definition checks (RAD_001, RAD_002, RAD_015) and data checks (DAT_*) look at every cell and site role: a wrong declaration is wrong before it goes on air;
+  - experimental cells are left out of the licence and stale-authorisation checks.
+
+### B2. FH links (*convention*, measured)
+ANFR declares FH dishes, not links. `ref.fh_link` pairs two dishes into a link when:
+- they belong to the same operator, on different supports;
+- each azimuth is within **3°** of the geodesic bearing to the other end, plus `atan(40 m / length)`. Integer DMS seconds put each support up to ~20 m off, which matters on short hops.
+
+The far end is chosen as follows:
+- the nearest such dish within 100 km that shares an FH band family;
+- failing that, a geometric match in another family, with `band_match = false`.
+
+The band families and their plausibility limits are in `dbt/seeds/fh_band_family.csv`, with the ECC/ERC recommendation of each band.
+- **Hop limits (*to verify*):**
+  - 6 GHz 80 km, 11 GHz 60 km, 18 GHz 40 km, 23 GHz 25 km, 32 GHz 20 km, 38 GHz 15 km, E-band 10 km;
+  - about 1.5 × the observed 99th percentile, so they flag only implausible hops and never the long-but-real ones;
+  - rain fade sets the real limit, by availability target and rain zone (ITU-R P.530, P.837).
+- **Measured:** 98.4% of Bouygues Bretagne dishes find a far end, and 94% nationally.
+- **Orange:** declares no FH dish in ANFR.
+
+### B3. Licence coverage (*convention*)
+A block is covered by a licence row when it lies within the row's edges ± 0.2 MHz, in the same 3GPP band, for the same operator, at the release date. The slack is the UMTS 0.1 MHz raster (A6). An expired row that covers the block makes it a RAD_015 finding, not a RAD_001 one (decision D012).
+
+### B4. Negative antenna heights (*verified* on the data)
+Negative heights are genuine on underground supports (natures 8, 9 and 10: about 9,500 antennas nationally) and for indoor antennas in buildings (basements, car parks). DAT_004 flags the others.
+- **To verify:** most of the rest are 81 panels on buildings (nature 17), which may also be car-park sites.
+
+### B5. Stale authorisation (*convention*)
+An emitter authorised but never in service is "stale" when its station's last authorisation is more than **24 months** old (DAT_006). The threshold is open for discussion, with the age distribution in hand.
+
+### B6. Antenna height (*convention*)
+`AER_NB_ALT_BAS` is taken as the height of the **bottom** of the antenna above ground: its top is height + dimension (DAT_007).
+- **Why:** the column name suggests the bottom, while the ANFR definition only says "hauteur de l'antenne sur son support".
+
+### B7. Retiring technologies (*convention*, data-backed)
+GSM, UMTS and LTE 2100 are being retired. They are left out of RAD_004, because missing on one sector is then normal:
+- Orange's GSM 900 went from 39.6k to 2.1k emitters;
+- Bouygues removed 590 LTE 2100 emitters in Bretagne between two extracts.
+
+### B8. NR non-standalone (*to verify* per operator)
+The French 5G networks are assumed NSA (EN-DC, TS 37.340): NR needs an LTE anchor on the site. RAD_009 flags macro sites radiating NR without any radiating LTE cell (24 nationally). An operator with a standalone core would make these genuine.
+
+### B9. DAT_002 twins (*to verify*)
+- **The rule:** two directional panels of one station with the same azimuth, height, type and systems are reported as a probable double declaration.
+- **What is excluded:** indoor ceiling antennas, which buildings legitimately carry in identical sets.
+- **The doubt:** a deliberate pair of panels (MIMO) cannot be told apart from the data, hence the low severity.

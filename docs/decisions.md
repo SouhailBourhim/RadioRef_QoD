@@ -113,3 +113,103 @@ Short records of design decisions: context, decision, consequence. Newest last.
 - RAD_003 and RAD_004 work on these sectors.
 - RAD_009 reads `aas_offset_deg`.
 - A mistyped azimuth creates an extra one-antenna sector. That is exactly what those checks look for.
+
+## D010: `qod` schema, fingerprints and exceptions (M2)
+**Context:**
+- Findings must be comparable across releases, so M5 can track them as new, persisting or resolved.
+- A genuine configuration, once validated, must stop being reported, without its evidence being deleted.
+
+**Decision:** five tables in `sql/schema/004_qod.sql`.
+
+| Table | Content |
+|---|---|
+| `check_def` | upserted from the headers on every run |
+| `run` | one row per run |
+| `check_run` | one row per check of a run: status, counts, duration, error |
+| `result` | the findings, with their evidence |
+| `exception` | the waived findings |
+
+- **Fingerprint:** `md5(check_id | entity_type | entity_key)`, with no release and no details in it. Entity keys are therefore release-independent ids: `sta_nm_anfr:aer_id`, `emr_id`, `sup_id`, and so on.
+- **Exceptions:** an exception matches on the fingerprint and has an optional `valid_until`. A covered result is kept and marked with its `exception_id`, never deleted.
+
+**Consequence:**
+- The lifecycle (M5) is a comparison of fingerprints between the runs of two releases.
+- Correction proposals (M3) get their own table later.
+
+## D011: the check contract (M2)
+**Context:**
+- The checks are written by hand (brief §15) and must also run as is in a SQL editor.
+- The runner has to trust them without reading them.
+
+**Decision:**
+- **One file per check:** `sql/checks/<ID>.sql`, a header of `-- key: value` lines with eight mandatory keys, then one SELECT.
+- **Result columns:** exactly `entity_type`, `entity_key` and `details` (jsonb), one row per entity.
+- **Release:** the release under check comes from the `qod.release_id` setting, read by the SQL function `qod.release_id()`. The runner sets it per check; in an editor, run `set qod.release_id = '…';` first.
+- **Execution:** the runner executes each check in a read-only transaction with a statement timeout (600 s). It rejects:
+  - other result columns;
+  - null keys;
+  - duplicate keys.
+- **Failures:** a failing check is recorded as `error`, and the run continues; the run status is then `partial`.
+
+**Consequence:**
+- A check cannot write, and cannot hang the run.
+- `checks validate` lints the headers without a database (CI). `docs/checks_catalog.md` is generated from the headers.
+
+## D012: superseded licence layouts are a separate check, RAD_015 (M2)
+**Context:**
+- Checked against the dated ARCEP licences, about 52,000 sites declare blocks that were licensed and have since been reassigned:
+  - the 900 MHz layout before 08/02/2025, at Bouygues and Orange;
+  - SFR's 2100 MHz block from before 21/08/2021;
+  - the B33 UMTS TDD blocks.
+- In RAD_001 they would drown the few hundred blocks that were never licensed.
+
+**Decision:**
+- **RAD_001** (high severity) keeps:
+  - blocks covered by no licence of the operator, current or expired;
+  - blocks in another 3GPP band than the system's.
+- **RAD_015** (medium severity), "déclaration sur un ancien plan de fréquences", reports per site the blocks covered by an expired licence and by no current one.
+- **UMTS on B33** is how ANFR labels the former UMTS TDD licences (assumption A6), not a band mismatch. Those blocks go to RAD_015.
+
+**Consequence:**
+- RAD_015's 900 MHz findings need a radio engineer's confirmation: the old edges may still be in use during a transition.
+- RAD_001 then reports a short list worth reading in full.
+
+## D013: fixtures run through the real loader, into a separate database (M2)
+**Context:**
+- Each check must be measured on known errors and on decoys, genuine-but-unusual configurations (brief §13).
+- Synthetic rows inserted straight into `ref.*` would test the checks, but not the loader and the model they depend on.
+
+**Decision:**
+- **The network:** `tests/fixtures/network.py` declares a small network as data, with each error's expected hit and the decoys:
+  - 36 stations in real Bretagne communes;
+  - one planted error per site.
+- **The release:** `tests/fixtures/build.py` writes it as an ANFR release:
+  - the nine `SUP_*.txt` files, zipped;
+  - `SHA256SUMS` and `release.json`;
+  - `expected.json`.
+- **The pipeline:** `make fixtures` takes the release, in the database `radioref_fixtures`, through:
+  1. `scripts/load_release.sh`;
+  2. `dbt build`;
+  3. the Bretagne commune contours;
+  4. the check runner.
+- **The score:** `make test-fixtures` compares each check's results with the expected hits. It fails on any miss, any unexpected hit or any decoy hit, and writes precision and recall to `output/checks_quality.md`.
+- **CI:** runs the same job against a PostGIS service.
+
+**Consequence:**
+- Every fixture run also exercises the raw load and the whole dbt model.
+- Adding a check means adding its errors and decoys to the network.
+
+## D014: commune contours from Etalab GeoJSON (M2)
+**Context:** DAT_005 needs commune polygons of the same COG vintage as the INSEE seeds (2026). The IGN source is not directly usable:
+- the IGN ADMIN EXPRESS COG GeoPackage comes as a 238 MB `.7z`, and the stack has no extractor;
+- PostGIS 3.5's `ST_FromFlatGeobuf` crashed (segfault) on the 456 MB FlatGeobuf edition;
+- adding a GDAL binding as a dependency was not accepted.
+
+**Decision:**
+- **Source:** Etalab's "contours administratifs" 2026 (derived from ADMIN EXPRESS COG), communes simplified to 5 m, in GeoJSON. 5 m is well below the 50 m buffer and the ~30 m ANFR precision.
+- **Loading:** the Python standard library reads the file, and PostGIS takes the geometry with `ST_GeomFromGeoJSON`. `geo.commune` gets a GiST index in Lambert-93.
+- **Integrity:** the file is pinned by its SHA-256 and cached in `data/geo/`.
+
+**Consequence:**
+- `make geo-communes` takes 40 s and adds no dependency.
+- The Paris, Lyon and Marseille arrondissements are included as their own contours.
